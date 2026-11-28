@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/supabase/server'
-import { Calendar, Settings, FileText, PieChart, CheckSquare, GitCompare, Wheat } from 'lucide-react'
+import { Calendar, Settings, FileText, PieChart, CheckSquare, GitCompare, Wheat, Tags } from 'lucide-react'
 import Link from 'next/link'
 import CreateCampagneButton from './CreateCampagneButton'
 import CampagneRowActions from './CampagneRowActions'
@@ -41,7 +41,17 @@ export default async function CampagnesPage({
             {dict.campagnes.desc}
           </p>
         </div>
-        <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex sm:items-center sm:gap-3">
+        <div className="mt-4 sm:ml-8 sm:mt-0 flex flex-wrap items-center gap-2 sm:gap-3">
+          {isPremium && (
+            <Link
+              href="/campagnes/imputations"
+              className="inline-flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:bg-background hover:border-primary/40 transition shadow-xs"
+              title="Gérer les rubriques budgétaires (imputations)"
+            >
+              <Tags className="h-4 w-4 text-primary shrink-0" />
+              <span>{dict.tresorerie.tabs.imputations}</span>
+            </Link>
+          )}
           <Link
             href="/superficies"
             className="inline-flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:bg-background hover:border-emerald-500/40 transition shadow-xs"
@@ -82,11 +92,10 @@ export default async function CampagnesPage({
                     <h3 className="text-base sm:text-lg font-bold text-foreground break-words" title={campagne.nom}>
                       {campagne.nom}
                     </h3>
-                    <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-                      campagne.statut === 'en_cours' ? 'bg-primary/10 text-primary ring-primary/20' : 
-                      campagne.statut === 'terminee' ? 'bg-success/10 text-success ring-success/20' : 
-                      'bg-danger/10 text-danger ring-danger/20'
-                    }`}>
+                    <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${campagne.statut === 'en_cours' ? 'bg-primary/10 text-primary ring-primary/20' :
+                        campagne.statut === 'terminee' ? 'bg-success/10 text-success ring-success/20' :
+                          'bg-danger/10 text-danger ring-danger/20'
+                      }`}>
                       {campagne.statut === 'en_cours' ? dict.campagnes.status.active : campagne.statut === 'terminee' ? dict.campagnes.status.completed : dict.campagnes.status.cancelled}
                     </span>
                   </div>
@@ -102,7 +111,7 @@ export default async function CampagnesPage({
                 </p>
 
                 <div className="mt-3 flex items-center text-xs sm:text-sm text-foreground-muted gap-1.5 flex-wrap">
-                  <span className="font-semibold text-foreground">{dict.campagnes.card.repayment} :</span> 
+                  <span className="font-semibold text-foreground">{dict.campagnes.card.repayment} :</span>
                   <span className="capitalize font-medium">{campagne.mode_remboursement}</span>
                   {campagne.produit_collecte && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-border/40 text-foreground text-xs font-medium">

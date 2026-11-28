@@ -1,6 +1,5 @@
 import Link from 'next/link'
-import { Landmark, BookText, ArrowLeftRight, Tags, CalendarRange, FileText } from 'lucide-react'
-import { getTenantContext } from '@/utils/supabase/tenant'
+import { Landmark, BookText, ArrowLeftRight, CalendarRange } from 'lucide-react'
 import { getDictionary, getLocale } from '@/dictionaries'
 
 export default async function TresorerieLayout({
@@ -10,12 +9,6 @@ export default async function TresorerieLayout({
 }) {
   const locale = await getLocale()
   const dict = await getDictionary(locale)
-
-  // Les rubriques budgétaires (imputations) sont réservées au forfait Premium :
-  // l'onglet n'est proposé que si le GIE y a accès (la page elle-même
-  // redirige en plus les accès directs par URL, comme pour /bilans).
-  const tenant = await getTenantContext()
-  const isPremium = tenant?.subscriptionTier === 'premium'
 
   return (
     <div className="space-y-6">
@@ -57,15 +50,6 @@ export default async function TresorerieLayout({
           <ArrowLeftRight className="w-4 h-4" />
           {dict.tresorerie.tabs.rapprochement}
         </Link>
-        {isPremium && (
-          <Link
-            href="/tresorerie/imputations"
-            className="bg-surface text-foreground-muted hover:text-foreground rounded-md px-3 py-2 text-sm font-medium flex items-center gap-2 border border-surface-border"
-          >
-            <Tags className="w-4 h-4" />
-            {dict.tresorerie.tabs.imputations}
-          </Link>
-        )}
       </nav>
 
       {children}

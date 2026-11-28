@@ -54,6 +54,7 @@ export async function addImputation(libelle: string, compte: string, categorie?:
   if (error) return { error: error.message }
 
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
   return { success: true }
 }
 
@@ -83,6 +84,7 @@ export async function updateImputation(id: string, libelle: string, compte: stri
   if (error) return { error: error.message }
 
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
   return { success: true }
 }
 
@@ -108,5 +110,6 @@ export async function deleteImputation(id: string) {
   if (error) return { error: error.message }
 
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
   return { success: true }
 }
