@@ -177,6 +177,8 @@ export async function addRubrique(
     revalidatePath(`/campagnes/${campagne_id}/config`)
   }
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
+  revalidatePath('/materiel/budget')
   return { success: true, imputation: data }
 }
 
@@ -220,6 +222,8 @@ export async function renameRubriqueGroupe(
     revalidatePath(`/campagnes/${campagne_id}/config`)
   }
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
+  revalidatePath('/materiel/budget')
   return { success: true }
 }
 
@@ -261,6 +265,8 @@ export async function deleteRubriqueGroupe(
     revalidatePath(`/campagnes/${campagne_id}/config`)
   }
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
+  revalidatePath('/materiel/budget')
   return { success: true }
 }
 
@@ -297,6 +303,8 @@ export async function updatePoste(
     revalidatePath(`/campagnes/${campagne_id}/config`)
   }
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
+  revalidatePath('/materiel/budget')
   return { success: true }
 }
 
@@ -331,6 +339,8 @@ export async function deletePoste(
     revalidatePath(`/campagnes/${campagne_id}/config`)
   }
   revalidatePath('/tresorerie/imputations')
+  revalidatePath('/campagnes/imputations')
+  revalidatePath('/materiel/budget')
   return { success: true }
 }
 
@@ -362,5 +372,6 @@ export async function setBudgetPrevision(campagne_id: string, imputation_id: str
   if (error) return { error: error.message }
 
   revalidatePath(`/campagnes/${campagne_id}/config`)
+  revalidatePath('/materiel/budget')
   return { success: true }
 }

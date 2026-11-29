@@ -58,27 +58,18 @@ export default async function CampagneConfigPage({ params }: { params: Promise<{
   const isPremium = tenant?.subscriptionTier === 'premium'
 
   let rubriquesExploitation: { id: string; libelle: string; compte: string; nature: string }[] = []
-  let rubriquesMateriel: { id: string; libelle: string; compte: string; nature: string }[] = []
   let previsions: Record<string, number> = {}
-  let materielsDuGie: { id: string; nom: string }[] = []
 
   if (isPremium) {
-    // Pour le budget Matériel, la rubrique est l'équipement lui-même (la
-    // sous-rubrique est son type de prestation/consommation) : la réalisation
-    // est ensuite tirée de materiel_prestations / materiel_consommations
-    // plutôt que des imputations de trésorerie (voir suivi-budgetaire/actions.ts).
-    const [{ data: imputations }, { data: budgetPrevisions }, { data: materielsData }] = await Promise.all([
-      supabase.from('imputations').select('*').not('compte', 'ilike', 'SPEC:%').order('libelle'),
+    const [{ data: imputations }, { data: budgetPrevisions }] = await Promise.all([
+      supabase.from('imputations').select('*').eq('categorie', 'exploitation').not('compte', 'ilike', 'SPEC:%').order('libelle'),
       supabase.from('budget_previsions').select('imputation_id, montant_prevu').eq('campagne_id', id),
-      supabase.from('materiels').select('id, nom').order('nom'),
     ])
 
-    rubriquesExploitation = (imputations || []).filter((imp) => imp.categorie === 'exploitation')
-    rubriquesMateriel = (imputations || []).filter((imp) => imp.categorie === 'materiel')
+    rubriquesExploitation = imputations || []
 
     const previsionsMap = new Map((budgetPrevisions || []).map((p) => [p.imputation_id, Number(p.montant_prevu) || 0]))
     previsions = Object.fromEntries(previsionsMap)
-    materielsDuGie = materielsData || []
   }
 
   const totalSuperficieAdmise = (enrolledData || []).reduce((sum, e) => sum + (Number(e.superficie) || 0), 0)
@@ -238,9 +229,7 @@ export default async function CampagneConfigPage({ params }: { params: Promise<{
           <BudgetPrevisionsManager
             campagneId={id}
             rubriquesExploitation={rubriquesExploitation}
-            rubriquesMateriel={rubriquesMateriel}
             previsions={previsions}
-            materiels={materielsDuGie}
             dict={dict}
           />
         ) : (

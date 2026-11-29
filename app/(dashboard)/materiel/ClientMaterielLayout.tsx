@@ -18,6 +18,7 @@ export default function ClientMaterielLayout({
 
   const tabs = [
     { name: dict.tabs.inventaire, href: '/materiel/inventaire' },
+    { name: dict.tabs.budget || 'Budget Matériel', href: '/materiel/budget' },
     { name: dict.tabs.prestations, href: '/materiel/prestations' },
     { name: dict.tabs.consommations, href: '/materiel/consommations' },
     { name: dict.tabs.rentabilite, href: '/materiel/rentabilite' },

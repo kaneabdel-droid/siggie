@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useTransition, useMemo, useRef } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, Edit2, Edit3, X, Check, Trash2, Folder, CornerDownRight, PlusCircle } from 'lucide-react'
+import { Plus, Edit2, Edit3, X, Check, Trash2, Folder, CornerDownRight, PlusCircle, Tractor } from 'lucide-react'
 import {
   addRubrique,
   renameRubriqueGroupe,
@@ -13,7 +14,7 @@ import {
 } from './actions'
 import { useUnite } from '@/components/DeviseProvider'
 
-type Rubrique = {
+export type Rubrique = {
   id: string
   libelle: string
   compte: string
@@ -31,6 +32,7 @@ function RubriqueList({
   amountPlaceholder,
   onSelectRubrique,
   onRefresh,
+  readOnlyPrevisions = false,
 }: {
   campagneId: string
   categorie: 'exploitation' | 'materiel'
@@ -42,6 +44,7 @@ function RubriqueList({
   amountPlaceholder: string
   onSelectRubrique: (libelle: string) => void
   onRefresh: () => void
+  readOnlyPrevisions?: boolean
 }) {
   const unite = useUnite()
   const [isPending, startTransition] = useTransition()
@@ -336,7 +339,14 @@ function RubriqueList({
                             {pPct}%
                           </span>
 
-                          {isEditingPrevision ? (
+                          {readOnlyPrevisions ? (
+                            <span
+                              className="shrink-0 inline-flex items-center rounded-full bg-secondary/10 px-2 py-0.5 text-xs font-medium text-secondary"
+                              title="Sélectionnez une campagne précise pour modifier ce montant"
+                            >
+                              {(previsions[p.id] || 0).toLocaleString('fr-FR')}{unite}
+                            </span>
+                          ) : isEditingPrevision ? (
                             <div className="flex items-center gap-1.5">
                               <input
                                 type="number"
@@ -426,7 +436,7 @@ const TYPE_CONSOMMATION_LABEL_KEY: Record<string, string> = {
   Autre: 'type_other',
 }
 
-function RubriqueSection({
+export function RubriqueSection({
   campagneId,
   categorie,
   title,
@@ -435,6 +445,7 @@ function RubriqueSection({
   materiels,
   dict,
   onRubriqueAdded,
+  readOnlyPrevisions = false,
 }: {
   campagneId: string
   categorie: 'exploitation' | 'materiel'
@@ -444,6 +455,7 @@ function RubriqueSection({
   materiels: { id: string; nom: string }[]
   dict: any
   onRubriqueAdded: () => void
+  readOnlyPrevisions?: boolean
 }) {
   const unite = useUnite()
   const t = dict.campagnes_detail.config.budget
@@ -601,6 +613,12 @@ function RubriqueSection({
         </div>
       </div>
 
+      {readOnlyPrevisions && (
+        <div className="px-4 py-2 sm:px-5 bg-primary/5 border-t border-surface-border text-xs text-foreground-muted">
+          Vue cumulée multi-campagnes : sélectionnez une campagne précise dans le filtre ci-dessus pour modifier les montants prévus.
+        </div>
+      )}
+
       <div className="border-t border-surface-border bg-surface divide-y divide-surface-border">
         <RubriqueList
           campagneId={campagneId}
@@ -611,6 +629,7 @@ function RubriqueSection({
           title={t.recettes_title}
           emptyLabel={t.empty}
           amountPlaceholder={t.amount_placeholder}
+          readOnlyPrevisions={readOnlyPrevisions}
           onSelectRubrique={(rLibelle) => {
             setLibelle(rLibelle)
             setNature('recette')
@@ -627,6 +646,7 @@ function RubriqueSection({
           title={t.depenses_title}
           emptyLabel={t.empty}
           amountPlaceholder={t.amount_placeholder}
+          readOnlyPrevisions={readOnlyPrevisions}
           onSelectRubrique={(rLibelle) => {
             setLibelle(rLibelle)
             setNature('depense')
@@ -649,16 +669,14 @@ function RubriqueSection({
 export default function BudgetPrevisionsManager({
   campagneId,
   rubriquesExploitation,
-  rubriquesMateriel,
   previsions,
-  materiels,
   dict,
 }: {
   campagneId: string
   rubriquesExploitation: Rubrique[]
-  rubriquesMateriel: Rubrique[]
+  rubriquesMateriel?: Rubrique[]
   previsions: Record<string, number>
-  materiels: { id: string; nom: string }[]
+  materiels?: { id: string; nom: string }[]
   dict: any
 }) {
   const unite = useUnite()
@@ -671,40 +689,37 @@ export default function BudgetPrevisionsManager({
     return recettes - depenses
   }
 
-  const grandTotal = soldeOf(rubriquesExploitation) + soldeOf(rubriquesMateriel)
+  const grandTotal = soldeOf(rubriquesExploitation)
 
   return (
     <div className="bg-surface border border-surface-border rounded-lg shadow-sm overflow-hidden mb-8">
-      <div className="px-4 py-5 sm:p-6 border-b border-surface-border">
-        <h3 className="text-base font-semibold leading-6 text-foreground">{t.title}</h3>
-        <div className="mt-2 max-w-xl text-sm text-foreground-muted">
-          <p>{t.desc}</p>
+      <div className="px-4 py-5 sm:p-6 border-b border-surface-border sm:flex sm:items-center sm:justify-between gap-4">
+        <div>
+          <h3 className="text-base font-semibold leading-6 text-foreground">{t.title}</h3>
+          <div className="mt-2 max-w-xl text-sm text-foreground-muted">
+            <p>{t.desc}</p>
+          </div>
         </div>
+        <Link
+          href="/materiel/budget"
+          className="mt-3 sm:mt-0 inline-flex items-center gap-2 rounded-md border border-surface-border bg-background px-3 py-2 text-xs font-semibold text-foreground hover:border-primary/40 hover:text-primary transition-colors shrink-0"
+        >
+          <Tractor className="h-4 w-4 text-primary" aria-hidden="true" />
+          <span>Budget Matériel →</span>
+        </Link>
       </div>
 
       <div className="p-4 sm:p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <RubriqueSection
-            campagneId={campagneId}
-            categorie="exploitation"
-            title={t.exploitation_title}
-            rubriques={rubriquesExploitation}
-            previsions={previsions}
-            materiels={[]}
-            dict={dict}
-            onRubriqueAdded={() => router.refresh()}
-          />
-          <RubriqueSection
-            campagneId={campagneId}
-            categorie="materiel"
-            title={t.materiel_title}
-            rubriques={rubriquesMateriel}
-            previsions={previsions}
-            materiels={materiels}
-            dict={dict}
-            onRubriqueAdded={() => router.refresh()}
-          />
-        </div>
+        <RubriqueSection
+          campagneId={campagneId}
+          categorie="exploitation"
+          title={t.exploitation_title}
+          rubriques={rubriquesExploitation}
+          previsions={previsions}
+          materiels={[]}
+          dict={dict}
+          onRubriqueAdded={() => router.refresh()}
+        />
 
         <div className="mt-6 flex items-center justify-between rounded-lg bg-primary/10 px-4 py-3">
           <span className="text-sm font-semibold text-foreground">{t.grand_total}</span>
