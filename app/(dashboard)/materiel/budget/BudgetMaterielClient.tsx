@@ -25,6 +25,7 @@ export default function BudgetMaterielClient({
   defaultCampagneId,
   materiels,
   rubriquesMateriel,
+  allImputations,
   budgetPrevisions,
   prestations,
   consommations,
@@ -35,6 +36,7 @@ export default function BudgetMaterielClient({
   defaultCampagneId: string
   materiels: { id: string; nom: string }[]
   rubriquesMateriel: Rubrique[]
+  allImputations?: Rubrique[]
   budgetPrevisions: PrevisionRow[]
   prestations: any[]
   consommations: any[]
@@ -307,6 +309,7 @@ export default function BudgetMaterielClient({
             : (t.materiel_title || 'Budget Matériel')
         }
         rubriques={filteredRubriques}
+        allImputations={allImputations || rubriquesMateriel}
         previsions={previsionsMap}
         materiels={filteredMaterielsOptions}
         dict={dict}

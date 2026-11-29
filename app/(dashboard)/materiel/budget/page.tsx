@@ -50,7 +50,6 @@ export default async function BudgetMaterielPage() {
     supabase
       .from('imputations')
       .select('id, libelle, compte, nature, categorie')
-      .eq('categorie', 'materiel')
       .not('compte', 'ilike', 'SPEC:%')
       .order('libelle'),
     supabase
@@ -104,7 +103,8 @@ export default async function BudgetMaterielPage() {
         campagnes={campagnes || []}
         defaultCampagneId={defaultCampagneId}
         materiels={materiels || []}
-        rubriquesMateriel={imputations || []}
+        rubriquesMateriel={(imputations || []).filter((i) => i.categorie === 'materiel')}
+        allImputations={imputations || []}
         budgetPrevisions={(budgetPrevisions || []).map((p) => ({
           campagne_id: p.campagne_id,
           imputation_id: p.imputation_id,

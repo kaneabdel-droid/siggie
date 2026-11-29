@@ -58,15 +58,17 @@ export default async function CampagneConfigPage({ params }: { params: Promise<{
   const isPremium = tenant?.subscriptionTier === 'premium'
 
   let rubriquesExploitation: { id: string; libelle: string; compte: string; nature: string }[] = []
+  let allImputations: { id: string; libelle: string; compte: string; nature: string; categorie?: string }[] = []
   let previsions: Record<string, number> = {}
 
   if (isPremium) {
     const [{ data: imputations }, { data: budgetPrevisions }] = await Promise.all([
-      supabase.from('imputations').select('*').eq('categorie', 'exploitation').not('compte', 'ilike', 'SPEC:%').order('libelle'),
+      supabase.from('imputations').select('id, libelle, compte, nature, categorie').not('compte', 'ilike', 'SPEC:%').order('libelle'),
       supabase.from('budget_previsions').select('imputation_id, montant_prevu').eq('campagne_id', id),
     ])
 
-    rubriquesExploitation = imputations || []
+    allImputations = imputations || []
+    rubriquesExploitation = allImputations.filter((imp) => imp.categorie === 'exploitation')
 
     const previsionsMap = new Map((budgetPrevisions || []).map((p) => [p.imputation_id, Number(p.montant_prevu) || 0]))
     previsions = Object.fromEntries(previsionsMap)
@@ -229,6 +231,7 @@ export default async function CampagneConfigPage({ params }: { params: Promise<{
           <BudgetPrevisionsManager
             campagneId={id}
             rubriquesExploitation={rubriquesExploitation}
+            allImputations={allImputations}
             previsions={previsions}
             dict={dict}
           />

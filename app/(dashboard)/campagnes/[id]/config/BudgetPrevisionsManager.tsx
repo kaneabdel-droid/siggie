@@ -19,6 +19,7 @@ export type Rubrique = {
   libelle: string
   compte: string
   nature: string
+  categorie?: string
 }
 
 function RubriqueList({
@@ -441,6 +442,7 @@ export function RubriqueSection({
   categorie,
   title,
   rubriques,
+  allImputations,
   previsions,
   materiels,
   dict,
@@ -451,6 +453,7 @@ export function RubriqueSection({
   categorie: 'exploitation' | 'materiel'
   title: string
   rubriques: Rubrique[]
+  allImputations?: Rubrique[]
   previsions: Record<string, number>
   materiels: { id: string; nom: string }[]
   dict: any
@@ -462,32 +465,86 @@ export function RubriqueSection({
   const tConso = dict.materiel_pages?.consommations?.form || {}
   const [isPending, startTransition] = useTransition()
   const [libelle, setLibelle] = useState('')
+  const [customLibelleMode, setCustomLibelleMode] = useState(false)
   const [compte, setCompte] = useState('')
+  const [customCompteMode, setCustomCompteMode] = useState(false)
   const [nature, setNature] = useState('depense')
   const isMateriel = categorie === 'materiel'
   const compteInputRef = useRef<HTMLInputElement>(null)
 
-  // Liste des rubriques existantes sous cette catégorie et nature pour autocomplétion
+  const sourceImputations = useMemo(
+    () => (allImputations && allImputations.length > 0 ? allImputations : rubriques),
+    [allImputations, rubriques]
+  )
+
+  // Imputations filtrées par nature (avec priorité à la catégorie courante)
+  const imputationsForNature = useMemo(() => {
+    const byNature = sourceImputations.filter((r) => r.nature === nature)
+    return byNature.sort((a, b) => {
+      const aMatch = a.categorie === categorie ? 0 : 1
+      const bMatch = b.categorie === categorie ? 0 : 1
+      if (aMatch !== bMatch) return aMatch - bMatch
+      const libCmp = (a.libelle || '').localeCompare(b.libelle || '', 'fr', { sensitivity: 'base' })
+      if (libCmp !== 0) return libCmp
+      return (a.compte || '').localeCompare(b.compte || '', 'fr', { sensitivity: 'base' })
+    })
+  }, [sourceImputations, nature, categorie])
+
+  // Liste des rubriques (libellés) disponibles dans les imputations pour cette nature
   const existingRubriques = useMemo(() => {
     const set = new Set<string>()
-    for (const r of rubriques) {
-      if (r.nature === nature && r.libelle) {
-        set.add(r.libelle)
-      }
+    for (const r of imputationsForNature) {
+      if (r.libelle?.trim()) set.add(r.libelle.trim())
     }
     return Array.from(set)
-  }, [rubriques, nature])
+  }, [imputationsForNature])
+
+  // Liste des postes (comptes) disponibles dans les imputations pour cette nature
+  const existingPostes = useMemo(() => {
+    const map = new Map<string, { compte: string; libelle: string }>()
+    for (const r of imputationsForNature) {
+      const c = (r.compte || '').trim()
+      if (!c) continue
+      const key = c.toLowerCase()
+      if (!map.has(key)) {
+        map.set(key, { compte: c, libelle: (r.libelle || '').trim() })
+      }
+    }
+    if (isMateriel && nature === 'depense') {
+      for (const type of TYPES_CONSOMMATION) {
+        const key = type.toLowerCase()
+        if (!map.has(key)) {
+          map.set(key, { compte: type, libelle: '' })
+        }
+      }
+    }
+    return Array.from(map.values())
+  }, [imputationsForNature, isMateriel, nature])
 
   const handleAdd = () => {
-    if (!libelle.trim() || !compte.trim()) return
+    const cleanLibelle = libelle.trim()
+    const cleanCompte = compte.trim()
+    if (!cleanLibelle || !cleanCompte) return
+
+    const alreadyExists = rubriques.some(
+      (r) =>
+        r.nature === nature &&
+        r.libelle.trim().toLowerCase() === cleanLibelle.toLowerCase() &&
+        r.compte.trim().toLowerCase() === cleanCompte.toLowerCase()
+    )
+    if (alreadyExists) {
+      alert(`Le poste « ${cleanCompte} » existe déjà dans la rubrique « ${cleanLibelle} ». Vous pouvez modifier son montant prévu directement dans la liste ci-dessous.`)
+      return
+    }
 
     startTransition(async () => {
-      const res = await addRubrique(categorie, nature, libelle, compte, campagneId)
+      const res = await addRubrique(categorie, nature, cleanLibelle, cleanCompte, campagneId)
       if (res?.error) {
         alert(res.error)
       } else {
         // CONSERVER la rubrique (libelle) active pour enchaîner les postes sans ressaisir
         setCompte('')
+        setCustomCompteMode(false)
         onRubriqueAdded()
         setTimeout(() => {
           compteInputRef.current?.focus()
@@ -525,11 +582,15 @@ export function RubriqueSection({
           )}
         </div>
 
-        {/* Formulaire d'ajout rapide en chaîne */}
+        {/* Formulaire d'ajout rapide depuis la liste des imputations (ou saisie libre) */}
         <div className="mt-3 sm:flex sm:flex-wrap sm:items-center gap-2">
           <select
             value={nature}
-            onChange={(e) => setNature(e.target.value)}
+            onChange={(e) => {
+              setNature(e.target.value)
+              setCompte('')
+              setCustomCompteMode(false)
+            }}
             disabled={isPending}
             className="block w-full sm:w-auto rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
           >
@@ -549,55 +610,119 @@ export function RubriqueSection({
                 <option key={m.id} value={m.nom}>{m.nom}</option>
               ))}
             </select>
-          ) : (
-            <>
+          ) : customLibelleMode || existingRubriques.length === 0 ? (
+            <div className="mt-2 sm:mt-0 flex items-center gap-1 w-full sm:w-auto sm:flex-1">
               <input
                 type="text"
-                list={`suggestions-${categorie}-${nature}`}
-                placeholder={t.add_rubrique_placeholder_libelle || 'Rubrique (ex: Engrais, Semences...)'}
+                placeholder={t.add_rubrique_placeholder_libelle || 'Nouvelle rubrique (ex: Engrais, Semences...)'}
                 value={libelle}
                 onChange={(e) => setLibelle(e.target.value)}
                 disabled={isPending}
-                className="mt-2 sm:mt-0 block w-full sm:w-auto sm:flex-1 rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
+                className="block w-full rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
               />
-              <datalist id={`suggestions-${categorie}-${nature}`}>
-                {existingRubriques.map((rub) => (
-                  <option key={rub} value={rub} />
-                ))}
-              </datalist>
-            </>
-          )}
-
-          {isMateriel && nature === 'depense' ? (
-            <select
-              value={compte}
-              onChange={(e) => setCompte(e.target.value)}
-              disabled={isPending}
-              className="mt-2 sm:mt-0 block w-full sm:w-auto sm:flex-1 rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
-            >
-              <option value="">{t.select_type}</option>
-              {TYPES_CONSOMMATION.map((type) => (
-                <option key={type} value={type}>
-                  {TYPE_CONSOMMATION_LABEL_KEY[type] ? tConso[TYPE_CONSOMMATION_LABEL_KEY[type]] : type}
-                </option>
-              ))}
-            </select>
+              {existingRubriques.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomLibelleMode(false)
+                    setLibelle('')
+                  }}
+                  title="Choisir dans la liste des imputations"
+                  className="shrink-0 p-1.5 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface border border-surface-border"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           ) : (
-            <input
-              ref={compteInputRef}
-              type="text"
-              placeholder={isMateriel ? (t.add_rubrique_placeholder_type_prestation || 'Type de prestation') : (t.add_rubrique_placeholder_compte || 'Sous-rubrique / Poste (ex: Urée, DAP...)')}
-              value={compte}
-              onChange={(e) => setCompte(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  handleAdd()
+            <select
+              value={existingRubriques.includes(libelle) ? libelle : ''}
+              onChange={(e) => {
+                if (e.target.value === '__custom__') {
+                  setCustomLibelleMode(true)
+                  setLibelle('')
+                } else {
+                  setLibelle(e.target.value)
                 }
               }}
               disabled={isPending}
               className="mt-2 sm:mt-0 block w-full sm:w-auto sm:flex-1 rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
-            />
+            >
+              <option value="">Choisir une rubrique (Imputations)…</option>
+              {existingRubriques.map((rub) => (
+                <option key={rub} value={rub}>{rub}</option>
+              ))}
+              <option value="__custom__">+ Nouvelle rubrique (saisie libre)…</option>
+            </select>
+          )}
+
+          {customCompteMode || existingPostes.length === 0 ? (
+            <div className="mt-2 sm:mt-0 flex items-center gap-1 w-full sm:w-auto sm:flex-1">
+              <input
+                ref={compteInputRef}
+                type="text"
+                placeholder={isMateriel ? (t.add_rubrique_placeholder_type_prestation || 'Nouveau poste / type…') : (t.add_rubrique_placeholder_compte || 'Nouveau poste budgétaire…')}
+                value={compte}
+                onChange={(e) => setCompte(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAdd()
+                  }
+                }}
+                disabled={isPending}
+                className="block w-full rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
+              />
+              {existingPostes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomCompteMode(false)
+                    setCompte('')
+                  }}
+                  title="Choisir un poste dans la liste des imputations"
+                  className="shrink-0 p-1.5 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface border border-surface-border"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <select
+              value={existingPostes.some((p) => p.compte === compte) ? compte : ''}
+              onChange={(e) => {
+                const val = e.target.value
+                if (val === '__custom__') {
+                  setCustomCompteMode(true)
+                  setCompte('')
+                  setTimeout(() => compteInputRef.current?.focus(), 50)
+                } else {
+                  setCompte(val)
+                  if (!isMateriel && !libelle.trim()) {
+                    const found = existingPostes.find((p) => p.compte === val)
+                    if (found?.libelle) setLibelle(found.libelle)
+                  }
+                }
+              }}
+              disabled={isPending}
+              className="mt-2 sm:mt-0 block w-full sm:w-auto sm:flex-1 rounded-md border-0 py-1.5 px-3 text-foreground bg-surface shadow-sm ring-1 ring-inset ring-surface-border focus:ring-2 focus:ring-inset focus:ring-primary sm:text-sm"
+            >
+              <option value="">Choisir un poste (Imputations)…</option>
+              {existingPostes.map((p) => {
+                const label =
+                  isMateriel && nature === 'depense' && TYPE_CONSOMMATION_LABEL_KEY[p.compte]
+                    ? tConso[TYPE_CONSOMMATION_LABEL_KEY[p.compte]] || p.compte
+                    : p.libelle && !isMateriel
+                      ? `${p.compte} — ${p.libelle}`
+                      : p.compte
+                return (
+                  <option key={p.compte} value={p.compte}>
+                    {label}
+                  </option>
+                )
+              })}
+              <option value="__custom__">+ Nouveau poste (saisie libre)…</option>
+            </select>
           )}
 
           <button
@@ -669,11 +794,13 @@ export function RubriqueSection({
 export default function BudgetPrevisionsManager({
   campagneId,
   rubriquesExploitation,
+  allImputations,
   previsions,
   dict,
 }: {
   campagneId: string
   rubriquesExploitation: Rubrique[]
+  allImputations?: Rubrique[]
   rubriquesMateriel?: Rubrique[]
   previsions: Record<string, number>
   materiels?: { id: string; nom: string }[]
@@ -725,6 +852,7 @@ export default function BudgetPrevisionsManager({
           categorie="exploitation"
           title={t.exploitation_title}
           rubriques={rubriquesExploitation}
+          allImputations={allImputations || rubriquesExploitation}
           previsions={previsions}
           materiels={[]}
           dict={dict}
