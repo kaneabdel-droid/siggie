@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Lock } from 'lucide-react'
+import { Lock, Tags } from 'lucide-react'
 import { createClient } from '@/utils/supabase/server'
 import { getTenantContext } from '@/utils/supabase/tenant'
 import { getDictionary, getLocale } from '@/dictionaries'
@@ -81,6 +81,14 @@ export default async function BudgetMaterielPage() {
           </p>
         </div>
         <div className="mt-4 sm:mt-0 sm:flex-none flex items-center gap-2 print:hidden">
+          <Link
+            href="/campagnes/imputations"
+            className="inline-flex items-center gap-2 rounded-md border border-surface-border bg-surface px-3 py-2 text-sm font-semibold text-foreground shadow-sm hover:bg-background hover:border-primary/40 transition-colors"
+            title="Gérer les rubriques budgétaires (imputations)"
+          >
+            <Tags className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>{dict.tresorerie?.tabs?.imputations || 'Imputations'}</span>
+          </Link>
           <PrintSectionButton sectionId="materiel-budget-print" label={dict.common.print} />
         </div>
       </div>

@@ -1679,7 +1679,7 @@
             "note": "formules Medium et Premium",
             "blocks": [
               {
-                "p": "Si votre formule le permet, enregistrez dans l’inventaire l’équipement du GIE (tracteurs, motopompes…) avec son état."
+                "p": "Si votre formule le permet, enregistrez dans l’onglet Inventaire l’équipement du GIE (tracteurs, motopompes, moissonneuses…) avec son état, sa valeur et sa durée de vie. En formule Premium, préparez ensuite vos prévisions de recettes et de dépenses dans l’onglet Budget Matériel (placé juste après Inventaire), avec le bouton Imputations pour gérer vos rubriques budgétaires."
               }
             ]
           },
@@ -1689,7 +1689,7 @@
             "menu": "Campagnes",
             "blocks": [
               {
-                "p": "Une campagne est une saison agricole. Tout le reste (distributions, factures, remboursements) se rattache à elle."
+                "p": "Une campagne est une saison agricole. Tout le reste (spéculations, distributions, factures, remboursements) se rattache à elle."
               },
               {
                 "ol": [
@@ -1699,7 +1699,11 @@
                   },
                   {
                     "t": "Configurez-la",
-                    "x": "en ouvrant la campagne : inscrivez les membres qui y participent (avec la superficie de chacun), choisissez les intrants proposés cette saison, et préparez votre budget prévisionnel par rubrique."
+                    "x": "en ouvrant la campagne : inscrivez les membres qui y participent (avec la superficie de chacun), choisissez les intrants proposés cette saison, et préparez votre Budget Exploitation par rubrique (en formule Premium, le bouton Imputations permet de gérer vos rubriques budgétaires)."
+                  },
+                  {
+                    "t": "Multi-spéculations et Tour de casier",
+                    "x": "si votre campagne comporte plusieurs cultures (ex. Oignon, Tomate, Riz…), cliquez sur « Spéculations » pour définir chaque culture et ventiler les parcelles de chaque membre. Utilisez « Tour de casier » pour valider les superficies mesurées."
                   }
                 ]
               },
@@ -1728,11 +1732,11 @@
                 "ul": [
                   {
                     "t": "Faire la demande.",
-                    "x": "Indiquez la campagne, la banque (par exemple LB ou CMS), le montant demandé et le but du crédit. Le statut est d’abord « En attente »."
+                    "x": "Indiquez la campagne (et la spéculation concernée en cas de campagne multi-cultures), la banque (par exemple LBA ou CMS), le montant demandé et le but du crédit. Le statut est d’abord « En attente »."
                   },
                   {
-                    "t": "Enregistrer la réponse de la banque.",
-                    "x": "Le crédit devient « Validé » ou « Rejeté ». S’il est validé, notez le montant accordé, le taux d’intérêt et la durée : ils servent ensuite à calculer les intérêts de chaque membre."
+                    "t": "Enregistrer ou modifier la réponse de la banque.",
+                    "x": "Le crédit devient « Validé » ou « Rejeté ». S’il est validé, notez le montant accordé, le taux d’intérêt et la durée : ils servent ensuite à calculer les intérêts de chaque membre. Le bouton « Modifier » dans les actions permet de corriger à tout moment les paramètres du crédit en cas d’erreur ou de changement."
                   },
                   {
                     "t": "Suivre les déblocages.",
@@ -1784,20 +1788,20 @@
                 "ol": [
                   {
                     "t": "Générez les factures de la campagne.",
-                    "x": "Chaque membre reçoit une facture qui additionne les intrants reçus, sa part des intérêts du crédit et, s’il y en a, ses impayés des campagnes précédentes."
+                    "x": "Chaque membre reçoit une facture détaillant intrant par intrant (quantité, prix moyen, montant, triés par type : façon culturale, service hydraulique, semences, engrais, produits phytosanitaires, refacturation, autres), sa part des intérêts, ses acomptes et le restant à rembourser."
                   },
                   {
-                    "t": "Calculez les intérêts.",
-                    "x": "SIGGIE répartit l’intérêt des crédits validés entre les factures. Pour cela, le taux et la durée du crédit doivent avoir été renseignés."
+                    "t": "Calculez et répartissez les intérêts.",
+                    "x": "SIGGIE détecte automatiquement les crédits de la campagne (y compris dans les campagnes multi-spéculations) et répartit l’intérêt uniquement entre les membres qui cultivent la spéculation concernée."
                   },
                   {
-                    "t": "Consultez et imprimez",
-                    "x": "les factures, membre par membre."
+                    "t": "Filtrez, imprimez ou envoyez par WhatsApp.",
+                    "x": "Affichez la facture récapitulative (toutes cultures) ou filtrez une spéculation précise pour n’éditer que les intrants, intérêts et équivalent en nature de cette culture."
                   }
                 ]
               },
               {
-                "edition": "la facture de chaque membre s’imprime ou se télécharge en PDF."
+                "edition": "la facture de chaque membre s’imprime, se télécharge en PDF ou s’envoie directement par WhatsApp."
               }
             ]
           },
@@ -1843,6 +1847,10 @@
                     "x": "Choisissez un compte pour voir toutes ses opérations, avec le solde qui évolue ligne après ligne. Vous pouvez saisir, corriger ou supprimer une opération."
                   },
                   {
+                    "t": "Plan de financement.",
+                    "x": "Suivez l’équilibre entre vos besoins et vos ressources de trésorerie."
+                  },
+                  {
                     "t": "Rapprochement.",
                     "x": "Vérifiez que vos crédits de campagne et vos mouvements correspondent bien à la réalité de la banque."
                   }
@@ -1862,17 +1870,21 @@
               {
                 "ul": [
                   {
-                    "t": "Prestations.",
-                    "x": "Les travaux réalisés avec le matériel, pointés sur le terrain : quantité traitée dans son unité (hectares pour le tracteur ou la moissonneuse, heures pour la niveleuse ou la pelle, sacs, ou une autre unité), téléphone du client (obligatoire), quantité obtenue avec le produit et, si le produit l’exige, sa variété. Quand la prestation est payée en part de récolte, indiquez le pourcentage : SIGGIE calcule les sacs revenant au GIE et leur valeur. Le bouton « Produits et variétés » définit les produits pointés et ceux dont la variété est obligatoire. Choisissez la campagne et un type budgété : le montant compte dans le réalisé du suivi budgétaire de la campagne (les consommations aussi)."
+                    "t": "Budget Matériel (formule Premium).",
+                    "x": "Placé juste après l’onglet Inventaire, il permet de fixer les prévisions de recettes et de dépenses par équipement, de gérer les rubriques via le bouton Imputations et de filtrer le suivi (prévu vs réalisé) par matériel, campagne et période."
                   },
                   {
-                    "t": "Consommations.",
-                    "x": "Le carburant, l’entretien et les autres dépenses du matériel."
+                    "t": "Prestations.",
+                    "x": "Les travaux réalisés avec le matériel, pointés sur le terrain : quantité traitée dans son unité (hectares, heures, sacs ou autre unité), bénéficiaire (membre ou client externe avec téléphone), quantité obtenue et variété si exigée. En cas de paiement en part de récolte, SIGGIE calcule automatiquement la part revenant au GIE. Vous pouvez filtrer les prestations par matériel, campagne et période, et éditer la facture en PDF ou par WhatsApp."
+                  },
+                  {
+                    "t": "Consommations (Dépenses matériel).",
+                    "x": "Enregistrez le carburant, l’huile, les pièces, l’entretien et les réparations avec la référence pièce justificative (facture ou bon). Le formulaire reste ouvert après chaque enregistrement pour enchaîner rapidement plusieurs saisies jusqu’au clic sur « Fermer ». Filtrez ensuite vos dépenses par matériel, campagne et période."
                   }
                 ]
               },
               {
-                "edition": "l’inventaire, les prestations, les consommations, les amortissements et la rentabilité peuvent s’imprimer."
+                "edition": "l’inventaire, le budget matériel, les prestations, les consommations, les amortissements et la rentabilité peuvent s’imprimer."
               }
             ]
           }
@@ -2102,7 +2114,11 @@
               },
               {
                 "t": "Imputation",
-                "x": "Le rattachement d’une opération d’argent à sa raison (par exemple une campagne ou une dépense précise)."
+                "x": "Rubrique budgétaire (recette ou dépense) permettant de classer vos prévisions et de suivre votre budget d’exploitation ou matériel."
+              },
+              {
+                "t": "Spéculation",
+                "x": "Une culture précise au sein d’une campagne (ex. Oignon, Tomate, Riz) avec ses propres parcelles, crédits, factures et collectes."
               }
             ]
           }

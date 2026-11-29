@@ -3,7 +3,7 @@
 import { useState, useTransition, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, Edit2, Edit3, X, Check, Trash2, Folder, CornerDownRight, PlusCircle, Tractor } from 'lucide-react'
+import { Plus, Edit2, Edit3, X, Check, Trash2, Folder, CornerDownRight, PlusCircle, Tractor, Tags } from 'lucide-react'
 import {
   addRubrique,
   renameRubriqueGroupe,
@@ -700,13 +700,23 @@ export default function BudgetPrevisionsManager({
             <p>{t.desc}</p>
           </div>
         </div>
-        <Link
-          href="/materiel/budget"
-          className="mt-3 sm:mt-0 inline-flex items-center gap-2 rounded-md border border-surface-border bg-background px-3 py-2 text-xs font-semibold text-foreground hover:border-primary/40 hover:text-primary transition-colors shrink-0"
-        >
-          <Tractor className="h-4 w-4 text-primary" aria-hidden="true" />
-          <span>Budget Matériel →</span>
-        </Link>
+        <div className="mt-3 sm:mt-0 flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/campagnes/imputations"
+            className="inline-flex items-center gap-2 rounded-md border border-surface-border bg-background px-3 py-2 text-xs font-semibold text-foreground hover:border-primary/40 hover:text-primary transition-colors"
+            title="Gérer les rubriques budgétaires (imputations)"
+          >
+            <Tags className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>{dict.tresorerie?.tabs?.imputations || 'Imputations'}</span>
+          </Link>
+          <Link
+            href="/materiel/budget"
+            className="inline-flex items-center gap-2 rounded-md border border-surface-border bg-background px-3 py-2 text-xs font-semibold text-foreground hover:border-primary/40 hover:text-primary transition-colors"
+          >
+            <Tractor className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>Budget Matériel →</span>
+          </Link>
+        </div>
       </div>
 
       <div className="p-4 sm:p-6">

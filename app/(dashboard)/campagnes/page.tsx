@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/supabase/server'
-import { Calendar, Settings, FileText, PieChart, CheckSquare, GitCompare, Wheat, Tags } from 'lucide-react'
+import { Calendar, Settings, FileText, PieChart, CheckSquare, GitCompare, Wheat } from 'lucide-react'
 import Link from 'next/link'
 import CreateCampagneButton from './CreateCampagneButton'
 import CampagneRowActions from './CampagneRowActions'
@@ -42,16 +42,6 @@ export default async function CampagnesPage({
           </p>
         </div>
         <div className="mt-4 sm:ml-8 sm:mt-0 flex flex-wrap items-center gap-2 sm:gap-3">
-          {isPremium && (
-            <Link
-              href="/campagnes/imputations"
-              className="inline-flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:bg-background hover:border-primary/40 transition shadow-xs"
-              title="Gérer les rubriques budgétaires (imputations)"
-            >
-              <Tags className="h-4 w-4 text-primary shrink-0" />
-              <span>{dict.tresorerie.tabs.imputations}</span>
-            </Link>
-          )}
           <Link
             href="/superficies"
             className="inline-flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-3 py-2 text-sm font-semibold text-foreground hover:bg-background hover:border-emerald-500/40 transition shadow-xs"
