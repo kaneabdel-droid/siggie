@@ -1,5 +1,8 @@
+import { redirect } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import PasswordInput from '@/components/PasswordInput'
+import { getSharedAdminUser } from '@/utils/supabase/admin-identity'
+import { isAdminEmail } from '@/lib/admin/auth'
 import { loginAdmin } from './actions'
 
 export default async function AdminLoginPage({
@@ -8,6 +11,13 @@ export default async function AdminLoginPage({
   searchParams: Promise<{ message?: string; next?: string }>
 }) {
   const { message, next } = await searchParams
+
+  // Si le superadmin est déjà connecté, le rediriger directement sans redemander ses identifiants
+  const currentAdmin = await getSharedAdminUser()
+  if (isAdminEmail(currentAdmin?.email)) {
+    const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/admin'
+    redirect(target)
+  }
 
   return (
     <div className="flex min-h-screen flex-col justify-center px-6 py-12 lg:px-8 bg-surface">

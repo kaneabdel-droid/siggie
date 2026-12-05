@@ -1,15 +1,15 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isAdminEmail } from '@/lib/admin/auth'
+import {
+  ADMIN_SESSION_COOKIE_NAME,
+  createAdminSessionToken,
+  getAdminSessionCookieOptions,
+  isDembaDomainHost,
+  verifyAdminSessionToken,
+} from '@/lib/admin/session'
 import { firstAllowedPath, hasPermission, moduleForPath, type PermissionMap } from '@/lib/permissions'
 
-
-const ADMIN_COOKIE_OPTIONS = {
-  name: 'sb-demba-admin',
-  domain: '.dembasolution.com',
-  sameSite: 'lax' as const,
-  secure: true,
-}
 
 function createAdminIdentityMiddlewareClient(
   request: NextRequest,
@@ -18,11 +18,19 @@ function createAdminIdentityMiddlewareClient(
   if (!process.env.ADMIN_IDENTITY_SUPABASE_URL || !process.env.ADMIN_IDENTITY_SUPABASE_ANON_KEY) {
     return { auth: { getUser: async () => ({ data: { user: null }, error: null }) } } as any;
   }
+  const host = request.headers.get('host')
+  const onDembaDomain = isDembaDomainHost(host)
+  const isLocal = Boolean(host && (host.startsWith('localhost') || host.startsWith('127.0.0.1')))
   return createServerClient(
     process.env.ADMIN_IDENTITY_SUPABASE_URL!,
     process.env.ADMIN_IDENTITY_SUPABASE_ANON_KEY!,
     {
-      cookieOptions: ADMIN_COOKIE_OPTIONS,
+      cookieOptions: {
+        name: 'sb-demba-admin',
+        sameSite: 'lax' as const,
+        secure: !isLocal,
+        ...(onDembaDomain ? { domain: '.dembasolution.com' } : {}),
+      },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -83,10 +91,51 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
-  // /admin/login est le point d'entrée dédié de l'espace admin : jamais soumis
-  // aux redirections ci-dessous (sinon boucle de redirection avec lui-même).
-  if (pathname === '/admin/login') {
+  // /admin/login et /admin/logout : jamais soumis aux redirections ci-dessous.
+  if (pathname === '/admin/login' || pathname === '/admin/logout') {
     return supabaseResponse
+  }
+
+  // Espace admin plateforme : traité AVANT l'appel supabase.auth.getUser() client GIE
+  // pour une navigation instantanée sans appel réseau inutile.
+  // 1. Vérifie d'abord le cookie signé persistant `demba_superadmin_session` (local, < 1 ms).
+  // 2. Sinon, vérifie le cookie SSO `sb-demba-admin` via Supabase et émet automatiquement
+  //    `demba_superadmin_session` pour que toutes les navigations suivantes soient libres.
+  if (pathname.startsWith('/admin')) {
+    const signedToken = request.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value
+    const verifiedSession = await verifyAdminSessionToken(signedToken)
+    if (verifiedSession && isAdminEmail(verifiedSession.email)) {
+      return supabaseResponse
+    }
+
+    let adminUser = null
+    try {
+      adminUser = await createAdminIdentityMiddlewareClient(request, supabaseResponse)
+        .auth.getUser()
+        .then(({ data }: any) => data.user)
+    } catch {
+      adminUser = null
+    }
+
+    if (isAdminEmail(adminUser?.email)) {
+      try {
+        const newToken = await createAdminSessionToken(adminUser.email)
+        const host = request.headers.get('host')
+        supabaseResponse.cookies.set(
+          ADMIN_SESSION_COOKIE_NAME,
+          newToken,
+          getAdminSessionCookieOptions(host)
+        )
+      } catch {
+        // Ignore si secret absent, la session Supabase reste valide
+      }
+      return supabaseResponse
+    }
+
+    const url = request.nextUrl.clone()
+    url.pathname = '/admin/login'
+    url.search = pathname === '/admin' ? '' : `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
+    return NextResponse.redirect(url)
   }
 
   // Redirection dédiée pour le sous-domaine siggie.dembasolution.com :
@@ -101,40 +150,6 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser()
-
-  // Espace admin plateforme : réservé aux emails listés dans ADMIN_EMAILS, jamais
-  // soumis au verrouillage d'essai d'un GIE (l'admin ne gère pas son propre GIE ici).
-  // Traité avant la redirection générique ci-dessous pour qu'un visiteur non
-  // connecté sur /admin/* atterrisse sur /admin/login, pas sur /login (compte client).
-  //
-  // La session admin est portée par le client d'identité partagée (cookie à domaine
-  // .dembasolution.com, cf. utils/supabase/admin-identity.ts) et non par le client
-  // "produit" ci-dessus, pour qu'elle soit reconnue aussi par les autres produits
-  // DembaSolution (SSO admin inter-produits).
-  if (pathname.startsWith('/admin')) {
-    // Un pépin réseau transitoire sur le projet Supabase partagé ne doit pas faire
-    // planter la requête — on le traite comme "pas de session admin" plutôt que
-    // de laisser l'exception remonter.
-    let adminUser = null;
-    try {
-      adminUser = await createAdminIdentityMiddlewareClient(request, supabaseResponse)
-        .auth.getUser()
-        .then(({ data }: any) => data.user)
-    } catch (e) {
-      adminUser = null;
-    }
-
-    // Toujours vers /admin/login, même si une session client existe : le même email
-    // peut être membre d'un GIE (éventuellement expiré), et le renvoyer vers /dashboard
-    // l'enverrait sur /abonnement sans jamais lui proposer la connexion admin.
-    if (!isAdminEmail(adminUser?.email)) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/admin/login'
-      url.search = pathname === '/admin' ? '' : `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
-      return NextResponse.redirect(url)
-    }
-    return supabaseResponse
-  }
 
   if (
     !user &&

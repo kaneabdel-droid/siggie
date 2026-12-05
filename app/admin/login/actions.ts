@@ -1,9 +1,14 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { createAdminIdentityClient } from '@/utils/supabase/admin-identity'
 import { isAdminEmail } from '@/lib/admin/auth'
+import {
+  ADMIN_SESSION_COOKIE_NAME,
+  createAdminSessionToken,
+  getAdminSessionCookieOptions,
+} from '@/lib/admin/session'
 
 // N'autorise qu'un chemin relatif ou une URL absolue vers un sous-domaine
 // dembasolution.com — sinon un `next` forgé pourrait rediriger vers un site
@@ -84,6 +89,13 @@ export async function loginAdmin(formData: FormData) {
 
   cookieStore.delete(ATTEMPTS_COOKIE)
   cookieStore.delete(LOCKOUT_COOKIE)
+
+  // Émet le cookie de session SuperAdmin signé (30 jours, jusqu'à déconnexion explicite)
+  // pour éviter toute redemande d'identification lors de la navigation sur /admin/*.
+  const hdrs = await headers()
+  const host = hdrs.get('host')
+  const sessionToken = await createAdminSessionToken(data.user!.email!)
+  cookieStore.set(ADMIN_SESSION_COOKIE_NAME, sessionToken, getAdminSessionCookieOptions(host))
 
   redirect(next)
 }
