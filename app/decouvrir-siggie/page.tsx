@@ -3,7 +3,7 @@ import {
   ArrowRight, ArrowLeft, UserPlus, LogIn, CreditCard, LayoutDashboard,
   Users, Calendar, Package, Truck, Landmark, Receipt, HandCoins, Wallet,
   Wrench, FileBarChart, CheckCircle2, Clock, Lock, BookOpen,
-  Download, HardDrive, WifiOff, ShieldCheck, Phone, Mail,
+  Download, HardDrive, WifiOff, ShieldCheck, Phone, Mail, Cloud,
 } from 'lucide-react'
 import ClientNavbar from '@/components/ClientNavbar'
 import SiggieVideoPlayer from '@/components/SiggieVideoPlayer'
@@ -43,6 +43,9 @@ export default async function DecouvrirSiggiePage({
       id: 'standard',
       nom: 'Standard',
       prix: `50 000 ${dict.landing.pricing.per_year}`,
+      localUnlimited: '150 000 FCFA',
+      localTranche: '2 tranches de 75 000 FCFA',
+      localAnnual: '40 000 FCFA / an',
       resume: d.plans.standard_resume,
       inclus: modulesBase,
       color: 'border-surface-border',
@@ -51,6 +54,9 @@ export default async function DecouvrirSiggiePage({
       id: 'medium',
       nom: 'Medium',
       prix: `75 000 ${dict.landing.pricing.per_year}`,
+      localUnlimited: '250 000 FCFA',
+      localTranche: '2 tranches de 125 000 FCFA',
+      localAnnual: '60 000 FCFA / an',
       resume: d.plans.medium_resume,
       inclus: [
         ...modulesBase,
@@ -63,6 +69,9 @@ export default async function DecouvrirSiggiePage({
       id: 'premium',
       nom: 'Premium',
       prix: `100 000 ${dict.landing.pricing.per_year}`,
+      localUnlimited: '300 000 FCFA',
+      localTranche: '2 tranches de 150 000 FCFA',
+      localAnnual: '75 000 FCFA / an',
       resume: d.plans.premium_resume,
       inclus: [
         ...modulesBase,
@@ -216,9 +225,8 @@ export default async function DecouvrirSiggiePage({
                     </div>
                   )}
                   <h3 className="text-2xl font-bold mb-1">{plan.nom}</h3>
-                  <p className="text-sm text-foreground-muted mb-1">{plan.prix}</p>
-                  <p className="text-sm text-foreground-muted mb-6">{plan.resume}</p>
-                  <ul className="space-y-3 flex-1">
+                  <p className="text-sm text-foreground-muted mb-5">{plan.resume}</p>
+                  <ul className="space-y-2.5 flex-1 mb-6">
                     {plan.inclus.map((m, i) => (
                       <li key={i} className="flex items-start gap-3 text-sm">
                         <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
@@ -226,12 +234,48 @@ export default async function DecouvrirSiggiePage({
                       </li>
                     ))}
                   </ul>
-                  <Link
-                    href={`/checkout?plan=${plan.id}`}
-                    className="mt-8 w-full rounded-xl bg-primary text-white px-4 py-3 font-bold text-center hover:bg-primary-hover transition-colors"
-                  >
-                    {d.choose_prefix} {plan.nom}
-                  </Link>
+
+                  {/* Partie 1 : Option SaaS */}
+                  <div className="rounded-2xl border border-surface-border bg-surface p-4 mb-3">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary mb-1.5">
+                      <Cloud className="w-3.5 h-3.5" />
+                      Option SaaS (Cloud)
+                    </div>
+                    <p className="text-xl font-extrabold text-foreground mb-3">{plan.prix}</p>
+                    <Link
+                      href={`/checkout?plan=${plan.id}`}
+                      className="block w-full rounded-xl bg-primary text-white px-4 py-2.5 text-sm font-bold text-center hover:bg-primary-hover transition-colors"
+                    >
+                      {d.choose_prefix} {plan.nom} (SaaS)
+                    </Link>
+                  </div>
+
+                  {/* Partie 2 : Option Local */}
+                  <div className="rounded-2xl border border-primary/25 bg-surface/60 p-4">
+                    <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground mb-2.5">
+                      <HardDrive className="w-3.5 h-3.5 text-primary" />
+                      Option Local (Installable)
+                    </div>
+                    <div className="space-y-2 text-xs mb-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-foreground-muted font-medium">Licence illimitée</span>
+                        <span className="text-sm font-extrabold text-foreground">{plan.localUnlimited}</span>
+                      </div>
+                      <p className="text-[11px] text-foreground-muted -mt-1">
+                        ou {plan.localTranche}
+                      </p>
+                      <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-surface-border">
+                        <span className="text-foreground-muted font-medium">Abonnement annuel</span>
+                        <span className="text-sm font-extrabold text-primary">{plan.localAnnual}</span>
+                      </div>
+                    </div>
+                    <Link
+                      href={`/support?objet=licence-locale-${plan.id}`}
+                      className="block w-full rounded-xl border border-primary text-primary bg-background px-4 py-2 text-xs font-bold text-center hover:bg-primary hover:text-white transition-colors"
+                    >
+                      Commander {plan.nom} Local
+                    </Link>
+                  </div>
                 </div>
               ))}
             </div>
@@ -275,6 +319,7 @@ export default async function DecouvrirSiggiePage({
                 {
                   nom: 'Standard Local',
                   prix: '150 000 FCFA',
+                  annuel: '40 000 FCFA / an',
                   tranche: 'ou 2 tranches de 75 000 FCFA',
                   desc: 'Tous les modules de base SIGGIE hors-ligne et en réseau local.',
                   border: 'border-surface-border',
@@ -282,6 +327,7 @@ export default async function DecouvrirSiggiePage({
                 {
                   nom: 'Medium Local',
                   prix: '250 000 FCFA',
+                  annuel: '60 000 FCFA / an',
                   tranche: 'ou 2 tranches de 125 000 FCFA',
                   desc: 'Tout Standard + Gestion complète du Matériel (Inventaire, Prestations, Consommations).',
                   border: 'border-primary',
@@ -290,6 +336,7 @@ export default async function DecouvrirSiggiePage({
                 {
                   nom: 'Premium Local',
                   prix: '300 000 FCFA',
+                  annuel: '75 000 FCFA / an',
                   tranche: 'ou 2 tranches de 150 000 FCFA',
                   desc: 'Tout Medium + Bilans, Relevés, Budgets Exploitation & Matériel et Multi-spéculations.',
                   border: 'border-success',
@@ -300,10 +347,13 @@ export default async function DecouvrirSiggiePage({
                   className={`rounded-3xl border-2 ${loc.border} bg-surface p-7 flex flex-col justify-between ${loc.featured ? 'shadow-xl' : ''}`}
                 >
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-primary">Licence illimitée</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary">Option Local</span>
                     <h3 className="text-xl font-bold mt-1">{loc.nom}</h3>
-                    <p className="text-3xl font-extrabold mt-2">{loc.prix}</p>
-                    <p className="text-xs text-foreground-muted mt-1">{loc.tranche}</p>
+                    <div className="mt-3 space-y-1">
+                      <p className="text-2xl font-extrabold">{loc.prix} <span className="text-xs font-semibold text-foreground-muted">licence illimitée</span></p>
+                      <p className="text-xs text-foreground-muted">{loc.tranche}</p>
+                      <p className="text-sm font-bold text-primary pt-1">ou {loc.annuel} <span className="text-xs font-normal text-foreground-muted">(abonnement annuel)</span></p>
+                    </div>
                     <p className="text-sm text-foreground-muted mt-4">{loc.desc}</p>
                   </div>
                   <div className="mt-6 pt-4 border-t border-surface-border space-y-2 text-xs text-foreground-muted">
