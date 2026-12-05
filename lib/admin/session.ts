@@ -1,5 +1,3 @@
-import { isAdminEmail } from './auth'
-
 export const ADMIN_SESSION_COOKIE_NAME = 'demba_superadmin_session'
 export const ADMIN_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30 // 30 jours (jusqu'à déconnexion explicite)
 
@@ -9,11 +7,29 @@ interface AdminSessionPayload {
   exp: number
 }
 
+function isAllowedAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false
+  const allowed = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+  return allowed.includes(email.toLowerCase())
+}
+
+// Utilise en priorité le secret commun à TOUS les produits DembaSolution
+// (ADMIN_SESSION_SECRET si défini, sinon la paire partagée ADMIN_IDENTITY_SUPABASE_URL + ANON_KEY)
+// pour que le cookie `.dembasolution.com` soit vérifiable sur SIGGIE, D-HOTEL, D-SANTÉ,
+// D-PHARMA, D-FERME, D-QUINCA, D-INTRANTS, D-AGROBUSINESS, D-SCHOLAR et PCAS sans aucune
+// nouvelle variable d'environnement à ajouter sur Vercel.
 function getSigningSecret(): string {
+  const sharedIdentity =
+    process.env.ADMIN_IDENTITY_SUPABASE_URL && process.env.ADMIN_IDENTITY_SUPABASE_ANON_KEY
+      ? `${process.env.ADMIN_IDENTITY_SUPABASE_URL.trim()}|${process.env.ADMIN_IDENTITY_SUPABASE_ANON_KEY.trim()}`
+      : null
   const secret =
     process.env.ADMIN_SESSION_SECRET ||
+    sharedIdentity ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.ADMIN_IDENTITY_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!secret) {
     throw new Error('Aucun secret serveur disponible pour signer la session superadmin.')
@@ -92,7 +108,7 @@ export async function verifyAdminSessionToken(
     const payload = JSON.parse(decoded) as AdminSessionPayload
     if (!payload?.email || typeof payload.exp !== 'number') return null
     if (payload.exp < Math.floor(Date.now() / 1000)) return null
-    if (!isAdminEmail(payload.email)) return null
+    if (!isAllowedAdminEmail(payload.email)) return null
 
     return payload
   } catch {
