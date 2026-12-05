@@ -3,10 +3,11 @@ import {
   ArrowRight, ArrowLeft, UserPlus, LogIn, CreditCard, LayoutDashboard,
   Users, Calendar, Package, Truck, Landmark, Receipt, HandCoins, Wallet,
   Wrench, FileBarChart, CheckCircle2, Clock, Lock, BookOpen,
-  Download, HardDrive, WifiOff, ShieldCheck,
+  Download, HardDrive, WifiOff, ShieldCheck, Phone, Mail,
 } from 'lucide-react'
 import ClientNavbar from '@/components/ClientNavbar'
 import SiggieVideoPlayer from '@/components/SiggieVideoPlayer'
+import ContactProspectForm from '@/components/ContactProspectForm'
 import { getDictionary, getLocale } from '@/dictionaries'
 import { loginDemo } from './actions'
 
@@ -258,7 +259,7 @@ export default async function DecouvrirSiggiePage({
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-primary-hover transition-all"
                 >
                   <Download className="w-4 h-4" />
-                  Télécharger SIGGIE Local (v1.0.0 — ZIP)
+                  Télécharger le Setup SIGGIE Local (Windows / Mac / Linux / Mobile)
                 </a>
                 <Link
                   href="/tarifs"
@@ -317,6 +318,60 @@ export default async function DecouvrirSiggiePage({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Section Nous contacter */}
+        <section id="contact" className="py-20 bg-surface border-t border-surface-border scroll-mt-20">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-5xl">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl font-bold font-heading mb-3">{dict.landing.nav.contact}</h2>
+              <p className="text-foreground-muted max-w-2xl mx-auto">
+                Une question sur SIGGIE Cloud, une demande de clé de licence SIGGIE Local ou un accompagnement pour votre GIE ? Notre équipe vous répond rapidement.
+              </p>
+            </div>
+            <div className="grid md:grid-cols-5 gap-8 items-start">
+              <div className="md:col-span-2 space-y-4">
+                <div className="rounded-2xl border border-surface-border bg-background p-6 space-y-4">
+                  <h3 className="font-bold text-lg">Coordonnées directes</h3>
+                  <a
+                    href="tel:+221708484298"
+                    className="flex items-center gap-3 text-sm font-medium text-foreground hover:text-primary transition-colors"
+                  >
+                    <span className="p-2 rounded-lg bg-primary/10 text-primary">
+                      <Phone className="w-4 h-4" />
+                    </span>
+                    <span>+221 70 848 42 98</span>
+                  </a>
+                  <a
+                    href="https://wa.me/221708484298?text=Bonjour%20Demba%20Solution%2C%20je%20souhaite%20des%20informations%20sur%20SIGGIE."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 text-sm font-medium text-success hover:underline"
+                  >
+                    <span className="p-2 rounded-lg bg-success/10 text-success">
+                      <Phone className="w-4 h-4" />
+                    </span>
+                    <span>Discuter sur WhatsApp</span>
+                  </a>
+                  <a
+                    href="mailto:support@dembasolution.com"
+                    className="flex items-center gap-3 text-sm font-medium text-foreground hover:text-primary transition-colors"
+                  >
+                    <span className="p-2 rounded-lg bg-primary/10 text-primary">
+                      <Mail className="w-4 h-4" />
+                    </span>
+                    <span>support@dembasolution.com</span>
+                  </a>
+                  <p className="text-xs text-foreground-muted pt-2 border-t border-surface-border">
+                    Assistance disponible du lundi au vendredi, de 9h à 18h (Dakar).
+                  </p>
+                </div>
+              </div>
+              <div className="md:col-span-3 rounded-2xl border border-surface-border bg-background p-6">
+                <ContactProspectForm t={dict.landing.contact} />
+              </div>
             </div>
           </div>
         </section>

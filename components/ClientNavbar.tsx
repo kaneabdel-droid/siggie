@@ -63,9 +63,9 @@ export default function ClientNavbar({
               <Link href="/guide" className="text-sm font-medium text-foreground-muted hover:text-primary transition-colors">
                 Guide d&apos;utilisation
               </Link>
-              <a href="#contact" className="text-sm font-medium text-foreground-muted hover:text-primary transition-colors">
+              <Link href="/decouvrir-siggie#contact" className="text-sm font-medium text-foreground-muted hover:text-primary transition-colors">
                 {dict.landing.nav.contact}
-              </a>
+              </Link>
             </nav>
           ) : (
             <nav className="hidden md:flex gap-6 items-center">
@@ -221,9 +221,9 @@ export default function ClientNavbar({
               <Link href="/guide" onClick={() => setMobileMenuOpen(false)} className="block text-base font-medium text-foreground hover:text-primary">
                 Guide d&apos;utilisation
               </Link>
-              <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block text-base font-medium text-foreground hover:text-primary">
+              <Link href="/decouvrir-siggie#contact" onClick={() => setMobileMenuOpen(false)} className="block text-base font-medium text-foreground hover:text-primary">
                 {dict.landing.nav.contact}
-              </a>
+              </Link>
             </>
           ) : (
             <>
