@@ -4,6 +4,8 @@ import { hasBictorysKeys, hasMonerooKeys, hasChariowKeys, hasMaketouKeys } from 
 import ChariowProduitsEditor from './ChariowProduitsEditor'
 import MaketouProduitsEditor from './MaketouProduitsEditor'
 
+export const dynamic = 'force-dynamic'
+
 export default async function AdminConfigPage() {
   const supabase = createAdminClient()
 

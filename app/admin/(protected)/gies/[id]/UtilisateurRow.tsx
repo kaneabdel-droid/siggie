@@ -3,7 +3,6 @@
 import { useState, useTransition } from 'react'
 import PermissionsMatrix from './PermissionsMatrix'
 import { fullPermissions, sanitizePermissions, type PermissionMap } from '@/lib/permissions'
-import { changerPermissionsUtilisateur, changerRoleUtilisateur, retirerUtilisateurDuGie, desactiverCompteUtilisateur, reactiverCompteUtilisateur } from '../actions'
 
 export default function UtilisateurRow({
   gieId,
@@ -36,12 +35,19 @@ export default function UtilisateurRow({
   const isSynthetic = email.endsWith('@auth.dembasolution.internal')
   const displayName = nomComplet || identifiant || (isSynthetic ? email.replace('@auth.dembasolution.internal', '') : email)
 
-  const run = (action: () => Promise<{ success?: boolean; error?: string }>) => {
+  const runPatch = (payload: Record<string, unknown>) => {
     setMessage(null)
     startTransition(async () => {
       try {
-        const result = await action()
-        if (result.error) setMessage(`Erreur : ${result.error}`)
+        const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}/users`, {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ utilisateurId, ...payload }),
+        })
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
+        else window.location.reload()
       } catch (err) {
         setMessage(`Erreur inattendue : ${err instanceof Error ? err.message : String(err)}`)
       }
@@ -50,7 +56,20 @@ export default function UtilisateurRow({
 
   const handleRetirer = () => {
     if (!confirm(`Retirer ${displayName} de ce GIE et désactiver son compte ? Cette action est difficile à annuler.`)) return
-    run(() => retirerUtilisateurDuGie(gieId, utilisateurId))
+    setMessage(null)
+    startTransition(async () => {
+      try {
+        const res = await fetch(
+          `/api/admin/gies/${encodeURIComponent(gieId)}/users?utilisateurId=${encodeURIComponent(utilisateurId)}`,
+          { method: 'DELETE', credentials: 'same-origin' }
+        )
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
+        else window.location.reload()
+      } catch (err) {
+        setMessage(`Erreur inattendue : ${err instanceof Error ? err.message : String(err)}`)
+      }
+    })
   }
 
   return (
@@ -88,7 +107,7 @@ export default function UtilisateurRow({
         />
         <button
           disabled={isPending || role.trim() === roleActuel}
-          onClick={() => run(() => changerRoleUtilisateur(gieId, utilisateurId, role))}
+          onClick={() => runPatch({ action: 'changerRole', role })}
           className="rounded-md bg-primary text-white px-2 py-1 text-xs font-medium disabled:opacity-50"
         >
           Changer le rôle
@@ -97,7 +116,7 @@ export default function UtilisateurRow({
         {banni ? (
           <button
             disabled={isPending}
-            onClick={() => run(() => reactiverCompteUtilisateur(gieId, utilisateurId))}
+            onClick={() => runPatch({ action: 'reactiver' })}
             className="rounded-md bg-success text-white px-2 py-1 text-xs font-medium disabled:opacity-50"
           >
             Réactiver
@@ -105,7 +124,7 @@ export default function UtilisateurRow({
         ) : (
           <button
             disabled={isPending}
-            onClick={() => run(() => desactiverCompteUtilisateur(gieId, utilisateurId))}
+            onClick={() => runPatch({ action: 'desactiver' })}
             className="rounded-md bg-warning text-white px-2 py-1 text-xs font-medium disabled:opacity-50"
           >
             Désactiver
@@ -142,7 +161,7 @@ export default function UtilisateurRow({
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => run(() => changerPermissionsUtilisateur(gieId, utilisateurId, custom ? sanitizePermissions(perms) : null))}
+                onClick={() => runPatch({ action: 'changerPermissions', permissions: custom ? sanitizePermissions(perms) : null })}
                 className="rounded-md bg-primary text-white px-3 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 Enregistrer les permissions

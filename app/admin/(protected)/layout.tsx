@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { LayoutDashboard, Building2, Wallet, Settings, LogOut, LayoutGrid, KeyRound } from 'lucide-react'
 import { getSharedAdminUser } from '@/utils/supabase/admin-identity'
 import { isAdminEmail } from '@/lib/admin/auth'
+import AdminSwUpdater from './AdminSwUpdater'
 
 // Défense en profondeur : le middleware bloque déjà /admin aux non-admins, mais on
 // re-vérifie ici comme (dashboard)/layout.tsx re-vérifie déjà l'auth malgré le middleware.
@@ -28,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-screen bg-surface flex">
+      <AdminSwUpdater />
       <aside className="w-64 shrink-0 bg-background border-r border-surface-border flex flex-col">
         <div className="p-6 border-b border-surface-border">
           <p className="font-bold font-heading text-lg">Demba Admin</p>

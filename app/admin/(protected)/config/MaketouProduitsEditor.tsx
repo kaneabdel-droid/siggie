@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 import { Trash2 } from 'lucide-react'
-import { upsertMaketouProduit, supprimerMaketouProduit } from './actions'
 
 type Produit = { montant: number; product_id: string }
 
@@ -20,11 +19,22 @@ export default function MaketouProduitsEditor({ produits, tarifs }: { produits: 
     }
     setMessage(null)
     startTransition(async () => {
-      const result = await upsertMaketouProduit(m, productId)
-      if (result.error) setMessage(`Erreur : ${result.error}`)
-      else {
-        setMontant('')
-        setProductId('')
+      try {
+        const res = await fetch('/api/admin/config', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: 'maketou', montant: m, productId: productId.trim() }),
+        })
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
+        else {
+          setMontant('')
+          setProductId('')
+          window.location.reload()
+        }
+      } catch (err) {
+        setMessage(`Erreur : ${err instanceof Error ? err.message : String(err)}`)
       }
     })
   }
@@ -54,7 +64,12 @@ export default function MaketouProduitsEditor({ produits, tarifs }: { produits: 
               <td className="py-2">
                 <button
                   disabled={isPending}
-                  onClick={() => startTransition(async () => { await supprimerMaketouProduit(p.montant) })}
+                  onClick={() => startTransition(async () => {
+                    const res = await fetch(`/api/admin/config?provider=maketou&montant=${p.montant}`, { method: 'DELETE', credentials: 'same-origin' })
+                    const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+                    if (!res.ok || result?.error) setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
+                    else window.location.reload()
+                  })}
                   className="text-danger hover:opacity-70"
                 >
                   <Trash2 className="w-4 h-4" />

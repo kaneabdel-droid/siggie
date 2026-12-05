@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 import { UserPlus } from 'lucide-react'
-import { creerUtilisateurPourGie } from '../actions'
 import PermissionsMatrix from './PermissionsMatrix'
 import { readOnlyPermissions, sanitizePermissions, type PermissionMap } from '@/lib/permissions'
 
@@ -53,20 +52,23 @@ export default function AjouterUtilisateurButton({ gieId }: { gieId: string }) {
           return
         }
 
-        const result = await creerUtilisateurPourGie(
-          gieId,
-          idPrincipal,
-          password,
-          role,
-          custom && role.trim() !== 'admin' ? sanitizePermissions(perms) : null,
-          {
+        const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}/users`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifiant: idPrincipal,
+            password,
+            role,
+            permissions: custom && role.trim() !== 'admin' ? sanitizePermissions(perms) : null,
             email: email.trim() || undefined,
             telephone: telephone.trim() || undefined,
             nomComplet: nomComplet.trim() || undefined,
-          }
-        )
-        if (result.error) {
-          setMessage(`Erreur : ${result.error}`)
+          }),
+        })
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) {
+          setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
         } else {
           setSuccess(`Compte créé pour ${nomComplet || idPrincipal}. Identifiant : ${idPrincipal} — Mot de passe : ${password} (à transmettre à l'utilisateur, il ne sera plus affiché).`)
           setIdentifiant('')
