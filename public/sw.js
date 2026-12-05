@@ -1,4 +1,4 @@
-const CACHE_NAME = 'demba-offline-siggie-v5'
+const CACHE_NAME = 'demba-offline-siggie-v6'
 const APP_SHELL = '/dashboard'
 const STATIC_ASSETS = [
   '/',

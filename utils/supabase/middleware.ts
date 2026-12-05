@@ -87,7 +87,9 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/api/cron') ||
     pathname.startsWith('/api/admin') ||
     pathname.startsWith('/api/checkout/local') ||
-    pathname.startsWith('/downloads')
+    pathname.startsWith('/downloads') ||
+    pathname === '/sw.js' ||
+    pathname === '/manifest.json'
   ) {
     return supabaseResponse
   }
