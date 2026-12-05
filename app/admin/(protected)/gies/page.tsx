@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createAdminClient } from '@/utils/supabase/admin'
+import GieRowQuickActions from './GieRowQuickActions'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,6 +39,7 @@ export default async function AdminGiesPage() {
               <th className="px-4 py-3 font-medium">Forfait</th>
               <th className="px-4 py-3 font-medium">Statut</th>
               <th className="px-4 py-3 font-medium">Créé le</th>
+              <th className="px-4 py-3 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-border">
@@ -56,7 +58,7 @@ export default async function AdminGiesPage() {
                   <td className="px-4 py-3 capitalize">{gie.subscription_tier || 'standard'}</td>
                   <td className="px-4 py-3">
                     {gie.compte_verrouille ? (
-                      <span className="text-danger font-medium">Verrouillé</span>
+                      <span className="text-danger font-medium">Suspendu</span>
                     ) : essaiExpire ? (
                       <span className="text-danger font-medium">Essai expiré</span>
                     ) : gie.essai_expire_le ? (
@@ -67,6 +69,13 @@ export default async function AdminGiesPage() {
                   </td>
                   <td className="px-4 py-3 text-foreground-muted">
                     {gie.created_at ? new Date(gie.created_at).toLocaleDateString('fr-FR') : '-'}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <GieRowQuickActions
+                      gieId={gie.id}
+                      nomGie={gie.nom}
+                      verrouille={Boolean(gie.compte_verrouille)}
+                    />
                   </td>
                 </tr>
               )

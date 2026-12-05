@@ -271,9 +271,15 @@ export async function supprimerGie(gieId: string): Promise<ActionResult> {
 
   const echecsSuppressionAuth: string[] = []
   for (const u of utilisateurs ?? []) {
+    // Ne jamais supprimer le compte auth d'un super-admin partagé (ADMIN_EMAILS)
+    const { data: authInfo } = await supabase.auth.admin.getUserById(u.id)
+    if (isAdminEmail(authInfo?.user?.email)) continue
+
     const { error: authDeleteError } = await supabase.auth.admin.deleteUser(u.id)
     if (authDeleteError) echecsSuppressionAuth.push(`${u.id} (${authDeleteError.message})`)
   }
+
+  revalidatePath('/admin/gies')
 
   if (echecsSuppressionAuth.length > 0) {
     return {

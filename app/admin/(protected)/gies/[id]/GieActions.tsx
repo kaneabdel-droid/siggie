@@ -75,14 +75,14 @@ export default function GieActions({
         </div>
 
         <div>
-          <label className="block text-xs text-foreground-muted mb-1">Accès</label>
+          <label className="block text-xs text-foreground-muted mb-1">Statut / Suspension</label>
           {verrouille ? (
             <button
               disabled={isPending}
               onClick={() => run(() => deverrouillerCompte(gieId))}
               className="rounded-md bg-success text-white px-3 py-2 text-sm font-medium disabled:opacity-50"
             >
-              Déverrouiller
+              Réactiver le GIE
             </button>
           ) : (
             <button
@@ -90,7 +90,7 @@ export default function GieActions({
               onClick={() => run(() => verrouillerCompte(gieId))}
               className="rounded-md bg-danger text-white px-3 py-2 text-sm font-medium disabled:opacity-50"
             >
-              Verrouiller
+              Suspendre le GIE
             </button>
           )}
         </div>
