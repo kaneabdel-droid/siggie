@@ -3,6 +3,7 @@ import {
   ArrowRight, ArrowLeft, UserPlus, LogIn, CreditCard, LayoutDashboard,
   Users, Calendar, Package, Truck, Landmark, Receipt, HandCoins, Wallet,
   Wrench, FileBarChart, CheckCircle2, Clock, Lock, BookOpen,
+  Download, HardDrive, WifiOff, ShieldCheck,
 } from 'lucide-react'
 import ClientNavbar from '@/components/ClientNavbar'
 import SiggieVideoPlayer from '@/components/SiggieVideoPlayer'
@@ -230,6 +231,90 @@ export default async function DecouvrirSiggiePage({
                   >
                     {d.choose_prefix} {plan.nom}
                   </Link>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Version Installable : SIGGIE Local (Sans Internet) */}
+        <section id="siggie-local" className="py-20 bg-background border-t border-surface-border">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl">
+            <div className="text-center max-w-3xl mx-auto mb-12">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary mb-3">
+                <HardDrive className="w-3.5 h-3.5" />
+                Version Installable — Sans Internet requis
+              </span>
+              <h2 className="text-3xl font-bold font-heading mb-3">
+                SIGGIE Local : installez SIGGIE sur tous vos appareils
+              </h2>
+              <p className="text-base text-foreground-muted leading-relaxed">
+                Utilisable 100 % hors-ligne ou en réseau (Wi-Fi local, Bluetooth, synchronisation Cloud chiffrée), avec licences illimitées sécurisées par clé ECDSA, nombre de postes défini à l&apos;émission et mises à jour simplifiées sans perte de données.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href="/downloads/siggie-local-v1.0.0.zip"
+                  download="siggie-local-v1.0.0.zip"
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-primary-hover transition-all"
+                >
+                  <Download className="w-4 h-4" />
+                  Télécharger SIGGIE Local (v1.0.0 — ZIP)
+                </a>
+                <Link
+                  href="/tarifs"
+                  className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface px-6 py-3 text-sm font-semibold text-foreground hover:border-primary transition-colors"
+                >
+                  Voir les tarifs &amp; commander <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              {[
+                {
+                  nom: 'Standard Local',
+                  prix: '150 000 FCFA',
+                  tranche: 'ou 2 tranches de 75 000 FCFA',
+                  desc: 'Tous les modules de base SIGGIE hors-ligne et en réseau local.',
+                  border: 'border-surface-border',
+                },
+                {
+                  nom: 'Medium Local',
+                  prix: '250 000 FCFA',
+                  tranche: 'ou 2 tranches de 125 000 FCFA',
+                  desc: 'Tout Standard + Gestion complète du Matériel (Inventaire, Prestations, Consommations).',
+                  border: 'border-primary',
+                  featured: true,
+                },
+                {
+                  nom: 'Premium Local',
+                  prix: '300 000 FCFA',
+                  tranche: 'ou 2 tranches de 150 000 FCFA',
+                  desc: 'Tout Medium + Bilans, Relevés, Budgets Exploitation & Matériel et Multi-spéculations.',
+                  border: 'border-success',
+                },
+              ].map((loc) => (
+                <div
+                  key={loc.nom}
+                  className={`rounded-3xl border-2 ${loc.border} bg-surface p-7 flex flex-col justify-between ${loc.featured ? 'shadow-xl' : ''}`}
+                >
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary">Licence illimitée</span>
+                    <h3 className="text-xl font-bold mt-1">{loc.nom}</h3>
+                    <p className="text-3xl font-extrabold mt-2">{loc.prix}</p>
+                    <p className="text-xs text-foreground-muted mt-1">{loc.tranche}</p>
+                    <p className="text-sm text-foreground-muted mt-4">{loc.desc}</p>
+                  </div>
+                  <div className="mt-6 pt-4 border-t border-surface-border space-y-2 text-xs text-foreground-muted">
+                    <p className="flex items-center gap-1.5">
+                      <WifiOff className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>Web &amp; Mobile responsive, LAN, Bluetooth, Cloud chiffré</span>
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
+                      <span>Suspension possible tant que le paiement n&apos;est pas intégral</span>
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>

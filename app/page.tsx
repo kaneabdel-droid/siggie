@@ -20,6 +20,8 @@ import {
   Activity,
   BedDouble,
   HeartPulse,
+  Download,
+  HardDrive,
 } from 'lucide-react'
 import ClientNavbar from '@/components/ClientNavbar'
 import LanguageSelector from '@/components/LanguageSelector'
@@ -162,11 +164,28 @@ export default async function LandingPage({
                 </Link>
                 <Link
                   href="/tarifs"
-                  className="text-primary font-semibold hover:underline flex items-center gap-1"
+                  className="text-primary font-semibold hover:underline flex items-center gap-1 mb-3"
                 >
                   {dict.landing.products.subscribe_link}{' '}
                   <ArrowRight className="w-4 h-4" />
                 </Link>
+                <div className="pt-3 mt-3 border-t border-surface-border space-y-2">
+                  <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <HardDrive className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span>SIGGIE Local (Installable sans internet)</span>
+                  </p>
+                  <p className="text-[11px] text-foreground-muted">
+                    Licences illimitées 150 000 · 250 000 · 300 000 FCFA (1 ou 2 tranches).
+                  </p>
+                  <a
+                    href="/downloads/siggie-local-v1.0.0.zip"
+                    download="siggie-local-v1.0.0.zip"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Télécharger SIGGIE Local (v1.0.0)
+                  </a>
+                </div>
               </div>
 
               {/* Produit 2 : D-HOTEL */}

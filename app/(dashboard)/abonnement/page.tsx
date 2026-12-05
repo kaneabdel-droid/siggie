@@ -1,7 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Shield, CheckCircle2, ArrowRight, Clock, AlertTriangle } from 'lucide-react'
+import { Shield, CheckCircle2, ArrowRight, Clock, AlertTriangle, Download, HardDrive } from 'lucide-react'
 import { getDictionary, getLocale } from '@/dictionaries'
 import { montantUsd } from '@/lib/payments/dollars'
 
@@ -167,6 +167,67 @@ export default async function AbonnementPage({
             </div>
           )
         })}
+      </div>
+
+      {/* Section complémentaire : Licences Locales Illimitées (Version installable sans internet) */}
+      <div className="mt-14 pt-10 border-t border-surface-border">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary mb-2">
+              <HardDrive className="w-3.5 h-3.5" />
+              Version Installable — Sans Supabase
+            </span>
+            <h2 className="text-2xl font-bold font-heading">Licences Locales Illimitées SIGGIE</h2>
+            <p className="text-sm text-foreground-muted mt-1">
+              Payables globalement ou en 2 tranches (avec possibilité de suspension tant que le paiement n&apos;est pas intégral). Nombre de postes défini à l&apos;émission.
+            </p>
+          </div>
+          <a
+            href="/downloads/siggie-local-v1.0.0.zip"
+            download="siggie-local-v1.0.0.zip"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-hover transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            Télécharger SIGGIE Local (v1.0.0)
+          </a>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-6">
+          {[
+            { id: 'standard', name: 'Standard Local', amount: 150000, features: t.plans.standard.features, border: 'border-surface-border' },
+            { id: 'medium', name: 'Medium Local', amount: 250000, features: t.plans.medium.features, border: 'border-primary' },
+            { id: 'premium', name: 'Premium Local', amount: 300000, features: t.plans.premium.features, border: 'border-success' },
+          ].map((loc) => (
+            <div key={loc.id} className={`bg-surface rounded-3xl p-7 border-2 ${loc.border} shadow-sm flex flex-col`}>
+              <span className="text-xs font-bold uppercase tracking-wider text-primary mb-1">Licence illimitée</span>
+              <h3 className="text-xl font-bold font-heading mb-1">{loc.name}</h3>
+              <div className="mb-1">
+                <span className="text-3xl font-black">{prix(loc.amount)}</span>
+              </div>
+              <p className="text-xs text-foreground-muted mb-6">
+                Ou 2 tranches de <strong>{prix(Math.round(loc.amount / 2))}</strong>
+              </p>
+              <ul className="space-y-3 mb-8 flex-1">
+                {loc.features.map((feature, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
+                    <span className="text-sm">{feature}</span>
+                  </li>
+                ))}
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <span className="text-sm font-medium">Hors-ligne, LAN, Bluetooth, Cloud chiffré &amp; MAJ simplifiées</span>
+                </li>
+              </ul>
+              <Link
+                href={`/support?objet=licence-locale-${loc.id}`}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-primary bg-background text-primary px-4 py-2.5 text-sm font-bold hover:bg-primary hover:text-white transition-colors"
+              >
+                Commander {loc.name} <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )
