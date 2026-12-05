@@ -7,7 +7,7 @@ import { isAdminEmail } from '@/lib/admin/auth'
 export type LocalLicenseTier = 'standard' | 'medium' | 'premium'
 export type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended'
 
-export const LOCAL_TIER_PRICES: Record<LocalLicenseTier, number> = {
+const LOCAL_TIER_PRICES: Record<LocalLicenseTier, number> = {
   standard: 150000,
   medium: 250000,
   premium: 300000,

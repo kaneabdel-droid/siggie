@@ -1,10 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { KeyRound, Copy, Check, ShieldAlert, ShieldCheck, RefreshCw, Laptop } from 'lucide-react'
-import { genererCleLicenceLocale, genererCodeMiseAJour, LOCAL_TIER_PRICES, type LocalLicenseTier, type LocalPaymentStatus } from './actions'
+import { KeyRound, Copy, Check, ShieldAlert, ShieldCheck, RefreshCw, Laptop, AlertTriangle } from 'lucide-react'
 
-export default function LicencesClient() {
+type LocalLicenseTier = 'standard' | 'medium' | 'premium'
+type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended'
+
+const LOCAL_TIER_PRICES: Record<LocalLicenseTier, number> = {
+  standard: 150000,
+  medium: 250000,
+  premium: 300000,
+}
+
+export default function LicencesClient({ hasSigningKey = true }: { hasSigningKey?: boolean }) {
   const [tier, setTier] = useState<LocalLicenseTier>('medium')
   const [paymentStatus, setPaymentStatus] = useState<LocalPaymentStatus>('full')
   const [maxDevices, setMaxDevices] = useState<number>(3)
@@ -25,18 +33,58 @@ export default function LicencesClient() {
   // Date par défaut +90 jours pour la 2e tranche
   const defaultDueDate = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
+  async function postAdminLicence(payload: Record<string, unknown>) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    try {
+      const res = await fetch('/api/admin/licences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        return { error: data?.error || `Erreur serveur (${res.status}).` }
+      }
+      return data
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return { error: 'Délai dépassé (15s) : le serveur n’a pas répondu. Vérifiez votre connexion ou rechargez la page.' }
+      }
+      return { error: err?.message || 'Erreur réseau lors de la signature.' }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   async function handleGenerate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setLoading(true)
     setError(null)
     setResult(null)
-    const fd = new FormData(e.currentTarget)
-    const res = await genererCleLicenceLocale(fd)
-    setLoading(false)
-    if (res?.error) {
-      setError(res.error)
-    } else if (res?.licenseKey) {
-      setResult({ licenseKey: res.licenseKey, payload: res.payload })
+    try {
+      const fd = new FormData(e.currentTarget)
+      const res = await postAdminLicence({
+        kind: 'license',
+        gieName: fd.get('gieName'),
+        tier: fd.get('tier'),
+        maxDevices: fd.get('maxDevices'),
+        paymentStatus: fd.get('paymentStatus'),
+        tranche1Paid: fd.get('tranche1Paid'),
+        tranche2DueDate: fd.get('tranche2DueDate'),
+        boundDeviceHash: fd.get('boundDeviceHash'),
+        licenseId: fd.get('licenseId'),
+      })
+      if (res?.error) {
+        setError(res.error)
+      } else if (res?.licenseKey) {
+        setResult({ licenseKey: res.licenseKey, payload: res.payload })
+      } else {
+        setError('Réponse inattendue du serveur.')
+      }
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -45,11 +93,20 @@ export default function LicencesClient() {
     setUpdLoading(true)
     setUpdError(null)
     setUpdCode(null)
-    const fd = new FormData(e.currentTarget)
-    const res = await genererCodeMiseAJour(fd)
-    setUpdLoading(false)
-    if (res?.error) setUpdError(res.error)
-    else if (res?.updateCode) setUpdCode(res.updateCode)
+    try {
+      const fd = new FormData(e.currentTarget)
+      const res = await postAdminLicence({
+        kind: 'update',
+        version: fd.get('version'),
+        notes: fd.get('notes'),
+        bundleUrl: fd.get('bundleUrl'),
+      })
+      if (res?.error) setUpdError(res.error)
+      else if (res?.updateCode) setUpdCode(res.updateCode)
+      else setUpdError('Réponse inattendue du serveur.')
+    } finally {
+      setUpdLoading(false)
+    }
   }
 
   async function copyText(text: string, isUpdate = false) {
@@ -77,6 +134,19 @@ export default function LicencesClient() {
           Émettez des clés cryptographiques ECDSA P-256 infalsifiables. Le nombre de postes est librement défini à l&apos;émission.
         </p>
       </div>
+
+      {!hasSigningKey && (
+        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 flex items-start gap-3 text-sm text-foreground">
+          <AlertTriangle className="h-5 w-5 text-warning shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold">Clé privée de signature non configurée sur cet environnement</p>
+            <p className="text-xs text-foreground-muted mt-1">
+              Ajoutez la variable d&apos;environnement <code className="font-mono text-foreground">SIGGIE_LICENSE_PRIVATE_KEY_JWK</code> dans
+              Vercel (Settings → Environment Variables) puis redéployez pour pouvoir signer des clés en production.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Générateur de clé de licence */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
