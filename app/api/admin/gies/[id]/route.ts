@@ -3,6 +3,9 @@ import { getSharedAdminUser } from '@/utils/supabase/admin-identity'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { isAdminEmail } from '@/lib/admin/auth'
 
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }

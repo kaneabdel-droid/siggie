@@ -22,12 +22,14 @@ export default function SupprimerPaiementButton({
       try {
         const res = await fetch(`/api/admin/paiements?id=${encodeURIComponent(paymentId)}`, {
           method: 'DELETE',
+          credentials: 'same-origin',
+          cache: 'no-store',
         })
         const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
         if (!res.ok || result?.error) {
           setErreur(result?.error || `Erreur HTTP ${res.status}`)
         } else {
-          router.refresh()
+          window.location.reload()
         }
       } catch (err) {
         setErreur(err instanceof Error ? err.message : String(err))

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'demba-offline-siggie-v4'
+const CACHE_NAME = 'demba-offline-siggie-v5'
 const APP_SHELL = '/dashboard'
 const STATIC_ASSETS = [
   '/',
@@ -50,8 +50,14 @@ self.addEventListener('fetch', (event) => {
 
   if (request.method !== 'GET' || !url.protocol.startsWith('http')) return
 
-  // Ne pas intercepter les API serveur externes, webhooks, ou streaming multimédia volumineux
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/videos/') || url.pathname.endsWith('.mp4')) return
+  // Ne pas intercepter les API serveur, l'espace superadmin /admin, les téléchargements ou les vidéos
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/downloads/') ||
+    url.pathname.startsWith('/videos/') ||
+    url.pathname.endsWith('.mp4')
+  ) return
 
   // 1. Navigation requests (Pages HTML) : Network-First avec repli App Shell résilient
   if (request.mode === 'navigate') {

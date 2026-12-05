@@ -1,7 +1,6 @@
 'use client'
 
 import { useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import { PauseCircle, PlayCircle, Trash2 } from 'lucide-react'
 
 export default function GieRowQuickActions({
@@ -13,7 +12,6 @@ export default function GieRowQuickActions({
   nomGie: string
   verrouille: boolean
 }) {
-  const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   function handleToggleSuspend() {
@@ -24,6 +22,8 @@ export default function GieRowQuickActions({
       try {
         const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}`, {
           method: 'PATCH',
+          credentials: 'same-origin',
+          cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: verrouille ? 'reactivate' : 'suspend' }),
         })
@@ -31,7 +31,7 @@ export default function GieRowQuickActions({
         if (!res.ok || data?.error) {
           alert(`Erreur : ${data?.error || `HTTP ${res.status}`}`)
         } else {
-          router.refresh()
+          window.location.reload()
         }
       } catch (err) {
         alert(`Erreur : ${err instanceof Error ? err.message : String(err)}`)
@@ -53,13 +53,15 @@ export default function GieRowQuickActions({
       try {
         const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}`, {
           method: 'DELETE',
+          credentials: 'same-origin',
+          cache: 'no-store',
         })
         const data = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
         if (!res.ok || data?.error) {
           alert(`Erreur : ${data?.error || `HTTP ${res.status}`}`)
         } else {
           if (data?.warning) alert(data.warning)
-          router.refresh()
+          window.location.reload()
         }
       } catch (err) {
         alert(`Erreur : ${err instanceof Error ? err.message : String(err)}`)

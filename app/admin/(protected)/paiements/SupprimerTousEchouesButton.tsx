@@ -16,12 +16,16 @@ export default function SupprimerTousEchouesButton({ count }: { count: number })
     setErreur(null)
     startTransition(async () => {
       try {
-        const res = await fetch('/api/admin/paiements?failed=1', { method: 'DELETE' })
+        const res = await fetch('/api/admin/paiements?failed=1', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
         const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
         if (!res.ok || result?.error) {
           setErreur(result?.error || `Erreur HTTP ${res.status}`)
         } else {
-          router.refresh()
+          window.location.reload()
         }
       } catch (err) {
         setErreur(err instanceof Error ? err.message : String(err))
