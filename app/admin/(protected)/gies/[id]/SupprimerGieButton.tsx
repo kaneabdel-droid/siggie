@@ -3,7 +3,6 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle } from 'lucide-react'
-import { supprimerGie } from '../actions'
 
 export default function SupprimerGieButton({ gieId, nomGie }: { gieId: string; nomGie: string }) {
   const router = useRouter()
@@ -20,11 +19,15 @@ export default function SupprimerGieButton({ gieId, nomGie }: { gieId: string; n
     setMessage(null)
     startTransition(async () => {
       try {
-        const result = await supprimerGie(gieId)
-        if (result.error) {
-          setMessage(`Erreur : ${result.error}`)
+        const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}`, {
+          method: 'DELETE',
+        })
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) {
+          setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
         } else {
           router.push('/admin/gies')
+          router.refresh()
         }
       } catch (err) {
         setMessage(`Erreur inattendue : ${err instanceof Error ? err.message : String(err)}`)

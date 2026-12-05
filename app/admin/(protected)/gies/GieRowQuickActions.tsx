@@ -3,7 +3,6 @@
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { PauseCircle, PlayCircle, Trash2 } from 'lucide-react'
-import { verrouillerCompte, deverrouillerCompte, supprimerGie } from './actions'
 
 export default function GieRowQuickActions({
   gieId,
@@ -22,13 +21,20 @@ export default function GieRowQuickActions({
     if (!confirm(`Voulez-vous vraiment ${actionLabel} le GIE « ${nomGie} » ?`)) return
 
     startTransition(async () => {
-      const res = verrouille
-        ? await deverrouillerCompte(gieId)
-        : await verrouillerCompte(gieId)
-      if (res?.error) {
-        alert(`Erreur : ${res.error}`)
-      } else {
-        router.refresh()
+      try {
+        const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: verrouille ? 'reactivate' : 'suspend' }),
+        })
+        const data = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || data?.error) {
+          alert(`Erreur : ${data?.error || `HTTP ${res.status}`}`)
+        } else {
+          router.refresh()
+        }
+      } catch (err) {
+        alert(`Erreur : ${err instanceof Error ? err.message : String(err)}`)
       }
     })
   }
@@ -44,11 +50,19 @@ export default function GieRowQuickActions({
     }
 
     startTransition(async () => {
-      const res = await supprimerGie(gieId)
-      if (res?.error) {
-        alert(`Erreur : ${res.error}`)
-      } else {
-        router.refresh()
+      try {
+        const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}`, {
+          method: 'DELETE',
+        })
+        const data = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || data?.error) {
+          alert(`Erreur : ${data?.error || `HTTP ${res.status}`}`)
+        } else {
+          if (data?.warning) alert(data.warning)
+          router.refresh()
+        }
+      } catch (err) {
+        alert(`Erreur : ${err instanceof Error ? err.message : String(err)}`)
       }
     })
   }

@@ -5,6 +5,8 @@ import SupprimerPaiementButton from './SupprimerPaiementButton'
 import SupprimerTousEchouesButton from './SupprimerTousEchouesButton'
 import { formatPaiement } from '@/lib/payments/dollars'
 
+export const dynamic = 'force-dynamic'
+
 export default async function AdminPaiementsPage({
   searchParams,
 }: {

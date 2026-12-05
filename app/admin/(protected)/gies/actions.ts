@@ -279,8 +279,6 @@ export async function supprimerGie(gieId: string): Promise<ActionResult> {
     if (authDeleteError) echecsSuppressionAuth.push(`${u.id} (${authDeleteError.message})`)
   }
 
-  revalidatePath('/admin/gies')
-
   if (echecsSuppressionAuth.length > 0) {
     return {
       error: `GIE supprimé, mais ${echecsSuppressionAuth.length} compte(s) auth n'ont pas pu être supprimés et restent orphelins : ${echecsSuppressionAuth.join(', ')}. Nettoyage manuel requis.`,

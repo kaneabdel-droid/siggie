@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
-import { supprimerPaiement } from './actions'
 
 export default function SupprimerPaiementButton({
   paymentId,
@@ -11,6 +11,7 @@ export default function SupprimerPaiementButton({
   paymentId: string
   confirmation?: string
 }) {
+  const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -19,8 +20,15 @@ export default function SupprimerPaiementButton({
     setErreur(null)
     startTransition(async () => {
       try {
-        const result = await supprimerPaiement(paymentId)
-        if (result?.error) setErreur(result.error)
+        const res = await fetch(`/api/admin/paiements?id=${encodeURIComponent(paymentId)}`, {
+          method: 'DELETE',
+        })
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) {
+          setErreur(result?.error || `Erreur HTTP ${res.status}`)
+        } else {
+          router.refresh()
+        }
       } catch (err) {
         setErreur(err instanceof Error ? err.message : String(err))
       }

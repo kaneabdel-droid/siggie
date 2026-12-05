@@ -74,7 +74,12 @@ export async function updateSession(request: NextRequest) {
   // de réconciliation appellent ces routes serveur-à-serveur sans session utilisateur :
   // elles ne doivent jamais être redirigées vers /login, sous peine de casser la
   // confirmation des paiements (elles ont leur propre vérification de secret).
-  if (pathname.startsWith('/api/webhooks') || pathname.startsWith('/api/cron') || pathname.startsWith('/downloads')) {
+  if (
+    pathname.startsWith('/api/webhooks') ||
+    pathname.startsWith('/api/cron') ||
+    pathname.startsWith('/api/admin') ||
+    pathname.startsWith('/downloads')
+  ) {
     return supabaseResponse
   }
 

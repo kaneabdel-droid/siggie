@@ -75,7 +75,7 @@ export function inspectSecurityThreat(request: NextRequest): {
 
   // 1. Les webhooks légitimes et cron ont leurs propres signatures et secrets :
   // on ne les bloque pas par user-agent
-  if (pathname.startsWith('/api/webhooks') || pathname.startsWith('/api/cron')) {
+  if (pathname.startsWith('/api/webhooks') || pathname.startsWith('/api/cron') || pathname.startsWith('/downloads/')) {
     return { blocked: false }
   }
 
