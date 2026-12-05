@@ -31,6 +31,24 @@ export async function PATCH(
       return NextResponse.json({ success: true })
     }
 
+    if (action === 'changerForfait') {
+      const niveau = String(body?.forfait || '').trim()
+      if (!['standard', 'medium', 'premium'].includes(niveau)) {
+        return NextResponse.json({ error: 'Forfait invalide.' }, { status: 400 })
+      }
+      const { error } = await supabase.from('gies').update({ subscription_tier: niveau }).eq('id', gieId)
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+      return NextResponse.json({ success: true })
+    }
+
+    if (action === 'prolongerEssai') {
+      const jours = Math.max(1, parseInt(String(body?.jours || '7'), 10) || 7)
+      const nouvelleDate = new Date(Date.now() + jours * 24 * 60 * 60 * 1000).toISOString()
+      const { error } = await supabase.from('gies').update({ essai_expire_le: nouvelleDate }).eq('id', gieId)
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+      return NextResponse.json({ success: true })
+    }
+
     return NextResponse.json({ error: 'Action invalide.' }, { status: 400 })
   } catch (err) {
     return NextResponse.json(

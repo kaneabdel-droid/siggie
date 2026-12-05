@@ -1,9 +1,10 @@
 'use client'
 
 import { useTransition } from 'react'
-import { confirmerVirement } from './actions'
+import { useRouter } from 'next/navigation'
 
 export default function ConfirmerVirementButton({ paymentId }: { paymentId: string }) {
+  const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   return (
@@ -12,8 +13,15 @@ export default function ConfirmerVirementButton({ paymentId }: { paymentId: stri
       onClick={() =>
         startTransition(async () => {
           try {
-            const result = await confirmerVirement(paymentId)
-            if (result.error) alert(result.error)
+            const res = await fetch('/api/admin/paiements', {
+              method: 'PATCH',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ paymentId }),
+            })
+            const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+            if (!res.ok || result?.error) alert(result?.error || `Erreur HTTP ${res.status}`)
+            else router.refresh()
           } catch (err) {
             alert(`Erreur inattendue : ${err instanceof Error ? err.message : String(err)}`)
           }

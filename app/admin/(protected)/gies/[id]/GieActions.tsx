@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { changerForfait, prolongerEssai, verrouillerCompte, deverrouillerCompte } from '../actions'
+import { useRouter } from 'next/navigation'
 
 export default function GieActions({
   gieId,
@@ -12,17 +12,29 @@ export default function GieActions({
   forfaitActuel: string
   verrouille: boolean
 }) {
+  const router = useRouter()
   const [forfait, setForfait] = useState(forfaitActuel)
   const [jours, setJours] = useState(7)
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState<string | null>(null)
 
-  const run = (action: () => Promise<{ success?: boolean; error?: string }>) => {
+  const runApi = (payload: Record<string, unknown>) => {
     setMessage(null)
     startTransition(async () => {
       try {
-        const result = await action()
-        setMessage(result.error ? `Erreur : ${result.error}` : 'Effectué.')
+        const res = await fetch(`/api/admin/gies/${encodeURIComponent(gieId)}`, {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        const result = await res.json().catch(() => ({ error: `Erreur HTTP ${res.status}` }))
+        if (!res.ok || result?.error) {
+          setMessage(`Erreur : ${result?.error || `HTTP ${res.status}`}`)
+        } else {
+          setMessage('Effectué.')
+          router.refresh()
+        }
       } catch (err) {
         setMessage(`Erreur inattendue : ${err instanceof Error ? err.message : String(err)}`)
       }
@@ -46,7 +58,7 @@ export default function GieActions({
             </select>
             <button
               disabled={isPending}
-              onClick={() => run(() => changerForfait(gieId, forfait))}
+              onClick={() => runApi({ action: 'changerForfait', forfait })}
               className="rounded-md bg-primary text-white px-3 py-2 text-sm font-medium disabled:opacity-50"
             >
               Appliquer
@@ -66,7 +78,7 @@ export default function GieActions({
             />
             <button
               disabled={isPending}
-              onClick={() => run(() => prolongerEssai(gieId, jours))}
+              onClick={() => runApi({ action: 'prolongerEssai', jours })}
               className="rounded-md bg-primary text-white px-3 py-2 text-sm font-medium disabled:opacity-50"
             >
               Prolonger
@@ -79,7 +91,7 @@ export default function GieActions({
           {verrouille ? (
             <button
               disabled={isPending}
-              onClick={() => run(() => deverrouillerCompte(gieId))}
+              onClick={() => runApi({ action: 'reactivate' })}
               className="rounded-md bg-success text-white px-3 py-2 text-sm font-medium disabled:opacity-50"
             >
               Réactiver le GIE
@@ -87,7 +99,7 @@ export default function GieActions({
           ) : (
             <button
               disabled={isPending}
-              onClick={() => run(() => verrouillerCompte(gieId))}
+              onClick={() => runApi({ action: 'suspend' })}
               className="rounded-md bg-danger text-white px-3 py-2 text-sm font-medium disabled:opacity-50"
             >
               Suspendre le GIE
