@@ -168,7 +168,7 @@ export default async function TarifsSiggiePage() {
                       </div>
                     </div>
 
-                    <Link href={`/support?objet=licence-locale-${tier.id}`} className={tier.localBtnClass}>
+                    <Link href={`/checkout?mode=local&plan=${tier.id}`} className={tier.localBtnClass}>
                       Commander {tier.name} Local
                     </Link>
                   </div>

@@ -86,6 +86,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/api/webhooks') ||
     pathname.startsWith('/api/cron') ||
     pathname.startsWith('/api/admin') ||
+    pathname.startsWith('/api/checkout/local') ||
     pathname.startsWith('/downloads')
   ) {
     return supabaseResponse

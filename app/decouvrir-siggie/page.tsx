@@ -270,7 +270,7 @@ export default async function DecouvrirSiggiePage({
                       </div>
                     </div>
                     <Link
-                      href={`/support?objet=licence-locale-${plan.id}`}
+                      href={`/checkout?mode=local&plan=${plan.id}`}
                       className="block w-full rounded-xl border border-primary text-primary bg-background px-4 py-2 text-xs font-bold text-center hover:bg-primary hover:text-white transition-colors"
                     >
                       Commander {plan.nom} Local

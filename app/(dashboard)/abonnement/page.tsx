@@ -199,7 +199,7 @@ export default async function AbonnementPage({
                   </div>
                 </div>
                 <Link
-                  href={`/support?objet=licence-locale-${plan.id}`}
+                  href={`/checkout?mode=local&plan=${plan.id}`}
                   className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-primary bg-surface text-primary px-4 py-2 text-xs font-bold hover:bg-primary hover:text-white transition-colors"
                 >
                   Commander {plan.name} Local <ArrowRight className="w-3.5 h-3.5" />

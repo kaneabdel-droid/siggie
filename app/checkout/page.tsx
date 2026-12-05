@@ -1,5 +1,6 @@
 import { createClient } from '@/utils/supabase/server'
 import CheckoutClient from './CheckoutClient'
+import LocalCheckoutClient from './LocalCheckoutClient'
 import { redirect } from 'next/navigation'
 import { hasBictorysKeys, hasMonerooKeys, hasChariowKeys, hasMaketouKeys } from '@/lib/payments/config'
 import { getDictionary, getLocale } from '@/dictionaries'
@@ -7,7 +8,7 @@ import { getDictionary, getLocale } from '@/dictionaries'
 export default async function CheckoutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string, upgrade?: string }>
+  searchParams: Promise<{ plan?: string; upgrade?: string; mode?: string }>
 }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -17,6 +18,28 @@ export default async function CheckoutPage({
   
   const plan = params.plan || 'standard'
   const isUpgrade = params.upgrade === 'true'
+  const isLocal = params.mode === 'local'
+
+  if (isLocal) {
+    let defaultGieName = ''
+    if (user) {
+      const { data: userData } = await supabase
+        .from('utilisateurs')
+        .select('gies(nom)')
+        .eq('id', user.id)
+        .single()
+      const gie = Array.isArray(userData?.gies) ? userData.gies[0] : userData?.gies
+      defaultGieName = gie?.nom || ''
+    }
+    return (
+      <LocalCheckoutClient
+        initialPlan={plan}
+        hasMaketou={hasMaketouKeys}
+        defaultGieName={defaultGieName}
+        defaultEmail={user?.email || ''}
+      />
+    )
+  }
 
   if (isUpgrade && !user) {
     redirect('/login')
