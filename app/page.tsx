@@ -178,8 +178,8 @@ export default async function LandingPage({
                     Licences illimitées 150 000 · 250 000 · 300 000 FCFA (1 ou 2 tranches).
                   </p>
                   <a
-                    href="/downloads/siggie-local-v1.0.0.zip"
-                    download="siggie-local-v1.0.0.zip"
+                    href="/downloads/SIGGIE-Local-Setup.exe"
+                    download="SIGGIE-Local-Setup.exe"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />

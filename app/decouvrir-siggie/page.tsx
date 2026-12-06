@@ -298,12 +298,19 @@ export default async function DecouvrirSiggiePage({
               </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <a
-                  href="/downloads/siggie-local-v1.0.0.zip"
-                  download="siggie-local-v1.0.0.zip"
+                  href="/downloads/SIGGIE-Local-Setup.exe"
+                  download="SIGGIE-Local-Setup.exe"
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-primary-hover transition-all"
                 >
                   <Download className="w-4 h-4" />
-                  Télécharger le Setup SIGGIE Local (Windows / Mac / Linux / Mobile)
+                  Télécharger l&apos;installateur Windows (.exe — sans décompression)
+                </a>
+                <a
+                  href="/downloads/siggie-local-v1.0.0.zip"
+                  download="siggie-local-v1.0.0.zip"
+                  className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface px-5 py-3 text-xs font-semibold text-foreground hover:border-primary transition-colors"
+                >
+                  macOS / Linux (.zip)
                 </a>
                 <Link
                   href="/tarifs"

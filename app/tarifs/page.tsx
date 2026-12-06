@@ -193,14 +193,23 @@ export default async function TarifsSiggiePage() {
                   <span>• Synchronisation LAN, Bluetooth &amp; Cloud chiffré • Mises à jour simplifiées</span>
                 </p>
               </div>
-              <a
-                href="/downloads/siggie-local-v1.0.0.zip"
-                download="siggie-local-v1.0.0.zip"
-                className="shrink-0 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-primary-hover transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                Télécharger SIGGIE Local
-              </a>
+              <div className="shrink-0 flex flex-col items-center gap-1.5">
+                <a
+                  href="/downloads/SIGGIE-Local-Setup.exe"
+                  download="SIGGIE-Local-Setup.exe"
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-primary-hover transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Télécharger l&apos;installateur Windows (.exe)
+                </a>
+                <a
+                  href="/downloads/siggie-local-v1.0.0.zip"
+                  download="siggie-local-v1.0.0.zip"
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Version macOS / Linux / Mobile (.zip)
+                </a>
+              </div>
             </div>
           </div>
         </section>

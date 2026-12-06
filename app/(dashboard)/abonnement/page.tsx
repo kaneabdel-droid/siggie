@@ -222,14 +222,23 @@ export default async function AbonnementPage({
             Utilisable hors-ligne, en LAN, Bluetooth ou Cloud chiffré. Nombre de postes défini à l&apos;émission de la licence.
           </p>
         </div>
-        <a
-          href="/downloads/siggie-local-v1.0.0.zip"
-          download="siggie-local-v1.0.0.zip"
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-hover transition-colors"
-        >
-          <Download className="w-4 h-4" />
-          Télécharger SIGGIE Local (v1.0.0)
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/downloads/SIGGIE-Local-Setup.exe"
+            download="SIGGIE-Local-Setup.exe"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-hover transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            Télécharger Setup Windows (.exe)
+          </a>
+          <a
+            href="/downloads/siggie-local-v1.0.0.zip"
+            download="siggie-local-v1.0.0.zip"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-background px-3 py-2.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
+          >
+            macOS / Linux (.zip)
+          </a>
+        </div>
       </div>
     </div>
   )
