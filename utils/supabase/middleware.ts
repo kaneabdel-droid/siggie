@@ -88,6 +88,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/api/admin') ||
     pathname.startsWith('/api/checkout/local') ||
     pathname.startsWith('/downloads') ||
+    pathname.startsWith('/local-app') ||
     pathname === '/sw.js' ||
     pathname === '/manifest.json'
   ) {

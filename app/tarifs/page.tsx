@@ -193,22 +193,39 @@ export default async function TarifsSiggiePage() {
                   <span>• Synchronisation LAN, Bluetooth &amp; Cloud chiffré • Mises à jour simplifiées</span>
                 </p>
               </div>
-              <div className="shrink-0 flex flex-col items-center gap-1.5">
+              <div className="shrink-0 flex flex-col items-center gap-2">
                 <a
                   href="/downloads/SIGGIE-Local-Setup.exe"
                   download="SIGGIE-Local-Setup.exe"
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg hover:bg-primary-hover transition-colors"
                 >
                   <Download className="w-4 h-4" />
-                  Télécharger l&apos;installateur Windows (.exe)
+                  Installer sur Windows (.exe)
                 </a>
-                <a
-                  href="/downloads/siggie-local-v1.0.0.zip"
-                  download="siggie-local-v1.0.0.zip"
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Version macOS / Linux / Mobile (.zip)
-                </a>
+                <div className="flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
+                  <a
+                    href="/downloads/SIGGIE-Local-Installer-Mac.command"
+                    download="SIGGIE-Local-Installer-Mac.command"
+                    className="text-primary hover:underline"
+                  >
+                    macOS (1-clic)
+                  </a>
+                  <span className="text-foreground-muted">·</span>
+                  <a
+                    href="/local-app/index.html"
+                    className="text-primary hover:underline"
+                  >
+                    Mobile Android / iOS (Installer)
+                  </a>
+                  <span className="text-foreground-muted">·</span>
+                  <a
+                    href="/downloads/siggie-local-v1.0.0.zip"
+                    download="siggie-local-v1.0.0.zip"
+                    className="text-foreground-muted hover:text-primary"
+                  >
+                    Linux (.zip)
+                  </a>
+                </div>
               </div>
             </div>
           </div>

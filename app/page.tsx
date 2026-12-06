@@ -175,16 +175,31 @@ export default async function LandingPage({
                     <span>SIGGIE Local (Installable sans internet)</span>
                   </p>
                   <p className="text-[11px] text-foreground-muted">
-                    Licences illimitées 150 000 · 250 000 · 300 000 FCFA (1 ou 2 tranches).
+                    Essai gratuit 7 jours · Licences illimitées 150k · 250k · 300k FCFA ou dès 40k F/an.
                   </p>
-                  <a
-                    href="/downloads/SIGGIE-Local-Setup.exe"
-                    download="SIGGIE-Local-Setup.exe"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Télécharger SIGGIE Local (v1.0.0)
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href="/downloads/SIGGIE-Local-Setup.exe"
+                      download="SIGGIE-Local-Setup.exe"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Windows (.exe)
+                    </a>
+                    <a
+                      href="/downloads/SIGGIE-Local-Installer-Mac.command"
+                      download="SIGGIE-Local-Installer-Mac.command"
+                      className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
+                    >
+                      macOS
+                    </a>
+                    <a
+                      href="/local-app/index.html"
+                      className="inline-flex items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
+                    >
+                      Mobile Android / iOS
+                    </a>
+                  </div>
                 </div>
               </div>
 

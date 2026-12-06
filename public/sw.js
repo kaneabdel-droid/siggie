@@ -55,6 +55,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin') ||
     url.pathname.startsWith('/downloads/') ||
+    url.pathname.startsWith('/local-app') ||
     url.pathname.startsWith('/videos/') ||
     url.pathname.endsWith('.mp4')
   ) return

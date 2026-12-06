@@ -128,8 +128,8 @@ export default async function AbonnementPage({
           if (upgradeCost < 0) upgradeCost = 0
 
           return (
-            <div 
-              key={plan.id} 
+            <div
+              key={plan.id}
               className={`bg-surface rounded-3xl p-7 border-2 flex flex-col ${isCurrent ? 'border-primary shadow-lg relative' : 'border-surface-border shadow-sm hover:border-primary/30 transition-colors'}`}
             >
               {isCurrent && (
@@ -139,9 +139,9 @@ export default async function AbonnementPage({
                   </span>
                 </div>
               )}
-              
+
               <h3 className="text-xl font-bold font-heading mb-4">{plan.name}</h3>
-              
+
               <ul className="space-y-3 mb-6 flex-1">
                 {plan.features.map((feature, i) => (
                   <li key={i} className="flex items-start gap-2.5">
@@ -229,14 +229,20 @@ export default async function AbonnementPage({
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-hover transition-colors"
           >
             <Download className="w-4 h-4" />
-            Télécharger Setup Windows (.exe)
+            Windows (.exe)
           </a>
           <a
-            href="/downloads/siggie-local-v1.0.0.zip"
-            download="siggie-local-v1.0.0.zip"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-background px-3 py-2.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
+            href="/downloads/SIGGIE-Local-Installer-Mac.command"
+            download="SIGGIE-Local-Installer-Mac.command"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-background px-3.5 py-2.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
           >
-            macOS / Linux (.zip)
+            macOS (1 clic)
+          </a>
+          <a
+            href="/local-app/index.html"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-background px-3.5 py-2.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
+          >
+            Mobile Android / iOS
           </a>
         </div>
       </div>
