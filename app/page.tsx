@@ -165,43 +165,10 @@ export default async function LandingPage({
                 </Link>
                 <Link
                   href="/tarifs"
-                  className="text-primary font-semibold hover:underline flex items-center gap-1 mb-3"
+                  className="text-primary font-semibold hover:underline flex items-center gap-1"
                 >
-                  {dict.landing.products.subscribe_link}{' '}
-                  <ArrowRight className="w-4 h-4" />
+                  Voir nos offres <ArrowRight className="w-4 h-4" />
                 </Link>
-                <div className="pt-3 mt-3 border-t border-surface-border space-y-2">
-                  <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <HardDrive className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span>SIGGIE Local (Installable sans internet)</span>
-                  </p>
-                  <p className="text-[11px] text-foreground-muted">
-                    Essai gratuit 7 jours · Licences illimitées 150k · 250k · 300k FCFA ou dès 40k F/an.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href="/downloads/SIGGIE-Local-Setup.exe"
-                      download="SIGGIE-Local-Setup.exe"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Windows (.exe)
-                    </a>
-                    <a
-                      href="/downloads/SIGGIE-Local-Installer-Mac.command"
-                      download="SIGGIE-Local-Installer-Mac.command"
-                      className="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
-                    >
-                      macOS
-                    </a>
-                    <a
-                      href="/local-app/index.html"
-                      className="inline-flex items-center gap-1 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
-                    >
-                      Mobile Android / iOS
-                    </a>
-                  </div>
-                </div>
               </div>
 
               {/* Produit 2 : D-HOTEL */}
@@ -232,7 +199,7 @@ export default async function LandingPage({
                     href="https://d-hotel.dembasolution.com/tarifs"
                     className="text-amber-600 font-semibold hover:underline flex items-center gap-1"
                   >
-                    Tarifs & Formules <ArrowRight className="w-4 h-4" />
+                    Voir nos offres <ArrowRight className="w-4 h-4" />
                   </a>
                   <a
                     href="https://d-hotel.dembasolution.com/login"
@@ -271,7 +238,7 @@ export default async function LandingPage({
                     href="https://d-sante.dembasolution.com/tarifs"
                     className="text-emerald-600 font-semibold hover:underline flex items-center gap-1"
                   >
-                    Tarifs & Formules <ArrowRight className="w-4 h-4" />
+                    Voir nos offres <ArrowRight className="w-4 h-4" />
                   </a>
                   <a
                     href="https://d-sante.dembasolution.com/login"
@@ -300,11 +267,10 @@ export default async function LandingPage({
                   <ArrowRight className="w-4 h-4" />
                 </a>
                 <a
-                  href="https://d-quinca.dembasolution.com/login"
+                  href="https://d-quinca.dembasolution.com/tarifs"
                   className="text-primary font-semibold hover:underline flex items-center gap-1"
                 >
-                  {dict.landing.products.subscribe_link_dquinca}{' '}
-                  <ArrowRight className="w-4 h-4" />
+                  Voir nos offres <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
 
@@ -329,8 +295,7 @@ export default async function LandingPage({
                   href="https://d-intrants.dembasolution.com/tarifs"
                   className="text-primary font-semibold hover:underline flex items-center gap-1"
                 >
-                  {dict.landing.products.subscribe_link_dintrants}{' '}
-                  <ArrowRight className="w-4 h-4" />
+                  Voir nos offres <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
 
@@ -355,8 +320,7 @@ export default async function LandingPage({
                   href="https://d-agro.dembasolution.com/tarifs"
                   className="text-primary font-semibold hover:underline flex items-center gap-1"
                 >
-                  {dict.landing.products.subscribe_link_dagrobusiness}{' '}
-                  <ArrowRight className="w-4 h-4" />
+                  Voir nos offres <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
 
@@ -381,8 +345,7 @@ export default async function LandingPage({
                   href="https://scholar.dembasolution.com/tarifs"
                   className="text-primary font-semibold hover:underline flex items-center gap-1"
                 >
-                  {dict.landing.products.subscribe_link_dscholar}{' '}
-                  <ArrowRight className="w-4 h-4" />
+                  Voir nos offres <ArrowRight className="w-4 h-4" />
                 </a>
               </div>
 
@@ -459,7 +422,7 @@ export default async function LandingPage({
                     href="https://d-lices.dembasolution.com/installer#tarifs"
                     className="text-amber-700 font-semibold hover:underline flex items-center gap-1"
                   >
-                    Licences illimitées dès 50 000 F <ArrowRight className="w-4 h-4" />
+                    Voir nos offres <ArrowRight className="w-4 h-4" />
                   </a>
                   <a
                     href="https://d-lices.dembasolution.com/"
