@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { LayoutDashboard, Building2, Wallet, Settings, LogOut, LayoutGrid, KeyRound } from 'lucide-react'
+import { LayoutDashboard, Building2, Wallet, Settings, LogOut, LayoutGrid, KeyRound, Croissant } from 'lucide-react'
 import { getSharedAdminUser } from '@/utils/supabase/admin-identity'
 import { isAdminEmail } from '@/lib/admin/auth'
 import AdminSwUpdater from './AdminSwUpdater'
@@ -24,6 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: '/admin/gies', label: 'GIE', icon: Building2 },
     { href: '/admin/paiements', label: 'Paiements', icon: Wallet },
     { href: '/admin/licences', label: 'Licences Locales', icon: KeyRound },
+    { href: '/admin/d-lices', label: 'D-lices (Boulangerie)', icon: Croissant },
     { href: '/admin/config', label: 'Configuration', icon: Settings },
   ]
 

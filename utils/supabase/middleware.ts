@@ -167,6 +167,7 @@ export async function updateSession(request: NextRequest) {
     !pathname.startsWith('/guide') &&
     !pathname.startsWith('/tarifs') &&
     !pathname.startsWith('/recherche-medicament') &&
+    !pathname.startsWith('/api/super-admin') &&
     // Page de paiement d'un forfait : ouverte au visiteur depuis les tarifs ; son bouton
     // l'envoie créer son compte, puis l'y ramène (paramètre `next`) pour payer.
     pathname !== '/checkout'
