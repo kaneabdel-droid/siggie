@@ -11,6 +11,7 @@ import {
   Bird,
   BedDouble,
   Activity,
+  Croissant,
 } from 'lucide-react'
 
 // Portail unifié Demba Admin : grâce à l'identité admin partagée (SSO inter-produits
@@ -87,6 +88,14 @@ const produits = [
     href: 'https://scholar.dembasolution.com/admin',
     externe: true,
     icon: GraduationCap,
+    statut: 'en_ligne' as const,
+  },
+  {
+    nom: 'D-LICES',
+    description: 'Gestion complète de boulangerie & pâtisserie — caisse POS, fournil & recettes, cérémonies, kiosques, clés illimitées.',
+    href: '/admin/d-lices',
+    externe: false,
+    icon: Croissant,
     statut: 'en_ligne' as const,
   },
   {
