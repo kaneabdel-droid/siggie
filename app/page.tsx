@@ -22,6 +22,7 @@ import {
   HeartPulse,
   Download,
   HardDrive,
+  Croissant,
 } from 'lucide-react'
 import ClientNavbar from '@/components/ClientNavbar'
 import LanguageSelector from '@/components/LanguageSelector'
@@ -435,6 +436,38 @@ export default async function LandingPage({
                 >
                   Voir nos offres <ArrowRight className="w-4 h-4" />
                 </a>
+              </div>
+
+              {/* Produit 11 : D-LICES */}
+              <div className="relative overflow-hidden rounded-2xl bg-amber-600/5 border border-amber-600/20 shadow-lg p-8 hover:shadow-amber-600/25 transition-shadow">
+                <div className="absolute top-0 right-0 bg-success text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
+                  Nouveau
+                </div>
+                <Croissant className="w-10 h-10 text-amber-700 mb-4" />
+                <h3 className="text-2xl font-bold mb-2 text-amber-700">D-LICES</h3>
+                <p className="text-foreground-muted mb-6">
+                  Gestion complète de boulangerie &amp; pâtisserie : caisse POS, fournil &amp; recettes (rendement 50 kg), cérémonies, kiosques, tickets thermiques, Rapport Z &amp; synchro QR/Bluetooth.
+                </p>
+                <div className="flex flex-col gap-2">
+                  <a
+                    href="https://d-lices.dembasolution.com/installer"
+                    className="text-foreground font-semibold hover:underline flex items-center gap-1"
+                  >
+                    Découvrir &amp; Installer D-lices <ArrowRight className="w-4 h-4" />
+                  </a>
+                  <a
+                    href="https://d-lices.dembasolution.com/installer#tarifs"
+                    className="text-amber-700 font-semibold hover:underline flex items-center gap-1"
+                  >
+                    Licences illimitées dès 50 000 F <ArrowRight className="w-4 h-4" />
+                  </a>
+                  <a
+                    href="https://d-lices.dembasolution.com/"
+                    className="text-xs font-medium text-foreground-muted hover:text-foreground flex items-center gap-1"
+                  >
+                    Ouvrir l&apos;application PWA <ArrowRight className="w-3 h-3" />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
