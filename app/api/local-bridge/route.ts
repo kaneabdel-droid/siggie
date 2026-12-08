@@ -5,79 +5,198 @@ import { createClient as createServerSupabase } from '@/utils/supabase/server'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const ALL_TENANT_TABLES: string[] = ["membres","campagnes","campagne_speculations","campagne_intrants","campagne_membres","campagne_membre_speculations","intrants","achats_intrants","distribution_intrants","credits","credit_lignes","factures","clients_externes","paiements_clients","remboursements","stock_nature_initial","sorties_stock_nature","imputations","comptes","transactions","budget_previsions","bilan_saisies","ristournes","fournisseurs_externes","journal_od","materiels","materiel_prestations","materiel_consommations","materiel_produits"]
+const ALL_TENANT_TABLES: string[] = [
+  'membres',
+  'campagnes',
+  'campagne_speculations',
+  'campagne_intrants',
+  'campagne_membres',
+  'campagne_membre_speculations',
+  'intrants',
+  'achats_intrants',
+  'distribution_intrants',
+  'credits',
+  'credit_lignes',
+  'factures',
+  'clients_externes',
+  'paiements_clients',
+  'remboursements',
+  'stock_nature_initial',
+  'sorties_stock_nature',
+  'imputations',
+  'comptes',
+  'transactions',
+  'budget_previsions',
+  'bilan_saisies',
+  'ristournes',
+  'fournisseurs_externes',
+  'journal_od',
+  'materiels',
+  'materiel_prestations',
+  'materiel_consommations',
+  'materiel_produits',
+  'support_messages',
+]
 
-const STORE_MAPPINGS: { localStore: string; table: string; fields: Record<string, string> }[] = [
+const STORE_MAPPINGS: { localStore: string; table: string; fields: Record<string, string>; defaults?: Record<string, any> }[] = [
   {
-    "localStore": "membres",
-    "table": "membres",
-    "fields": {
-      "nom": "nom",
-      "telephone": "telephone",
-      "village": "village"
-    }
+    localStore: 'membres',
+    table: 'membres',
+    fields: { nom: 'nom', prenom: 'prenom', telephone: 'telephone', village: 'village', superficie: 'superficie', statut: 'statut' },
   },
   {
-    "localStore": "campagnes",
-    "table": "campagnes",
-    "fields": {
-      "nom": "nom",
-      "annee": "annee",
-      "statut": "statut"
-    }
+    localStore: 'campagnes',
+    table: 'campagnes',
+    fields: {
+      nom: 'nom',
+      dateDebut: 'date_debut',
+      dateFin: 'date_fin',
+      statut: 'statut',
+      produitCollecte: 'produit_collecte',
+      prixCollecte: 'prix_collecte',
+      modeRemboursement: 'mode_remboursement',
+    },
   },
   {
-    "localStore": "intrants",
-    "table": "intrants",
-    "fields": {
-      "nom": "nom",
-      "categorie": "categorie",
-      "stock": "quantite_stock",
-      "prixUnitaire": "prix_unitaire"
-    }
+    localStore: 'intrants',
+    table: 'intrants',
+    fields: {
+      nom: 'nom',
+      type: 'type_intrant',
+      stock: 'quantite_stock',
+      prixUnitaire: 'prix_unitaire',
+      campagneId: 'campagne_id',
+      description: 'description',
+    },
   },
   {
-    "localStore": "credits",
-    "table": "credits",
-    "fields": {
-      "montant": "montant",
-      "statut": "statut",
-      "date": "date_octroi"
-    }
+    localStore: 'distributions',
+    table: 'distribution_intrants',
+    fields: {
+      campagneId: 'campagne_id',
+      membreId: 'membre_id',
+      intrantId: 'intrant_id',
+      quantite: 'quantite',
+      prixUnitaire: 'prix_unitaire',
+      date: 'date_distribution',
+    },
   },
   {
-    "localStore": "factures",
-    "table": "factures",
-    "fields": {
-      "montant": "montant_total",
-      "statut": "statut",
-      "date": "date_facture"
-    }
+    localStore: 'credits',
+    table: 'credits',
+    fields: {
+      campagneId: 'campagne_id',
+      membreId: 'membre_id',
+      montant: 'montant_demande',
+      but: 'but_credit',
+      statut: 'statut',
+      date: 'date_demande',
+    },
   },
   {
-    "localStore": "tresorerie",
-    "table": "transactions",
-    "fields": {
-      "type": "type",
-      "libelle": "description",
-      "montant": "montant",
-      "date": "date_transaction"
-    }
+    localStore: 'factures',
+    table: 'factures',
+    fields: {
+      campagneId: 'campagne_id',
+      membreId: 'membre_id',
+      clientNom: 'client_nom',
+      montantTotal: 'montant_total',
+      montantPaye: 'montant_paye',
+      statut: 'statut',
+      date: 'date_emission',
+    },
   },
   {
-    "localStore": "materiels",
-    "table": "materiels",
-    "fields": {
-      "nom": "nom",
-      "etat": "etat"
-    }
-  }
+    localStore: 'remboursements',
+    table: 'remboursements',
+    fields: {
+      campagneId: 'campagne_id',
+      factureId: 'facture_id',
+      membreId: 'membre_id',
+      mode: 'type_remboursement',
+      montant: 'montant_fcfa',
+      quantiteNature: 'quantite_nature',
+      date: 'date_paiement',
+    },
+  },
+  {
+    localStore: 'comptes',
+    table: 'comptes',
+    fields: { nom: 'nom', type: 'type', soldeInitial: 'solde_initial', soldeActuel: 'solde_actuel' },
+  },
+  {
+    localStore: 'transactions',
+    table: 'transactions',
+    fields: {
+      type: 'type_transaction',
+      montant: 'montant',
+      motif: 'motif',
+      date: 'date_transaction',
+      compteId: 'compte_id',
+      compte: 'compte_id',
+    },
+  },
+  {
+    localStore: 'materiels',
+    table: 'materiels',
+    fields: {
+      nom: 'nom',
+      type: 'type',
+      etat: 'etat',
+      valeur: 'valeur_acquisition',
+      dateAcquisition: 'date_acquisition',
+    },
+  },
+  {
+    localStore: 'prestations',
+    table: 'materiel_prestations',
+    fields: {
+      materielId: 'materiel_id',
+      campagneId: 'campagne_id',
+      date: 'date_prestation',
+      montant: 'montant',
+      type: 'type_prestation',
+      fournisseur: 'client_nom',
+    },
+    defaults: { nature: 'prestation' },
+  },
+  {
+    localStore: 'consommations',
+    table: 'materiel_consommations',
+    fields: {
+      materielId: 'materiel_id',
+      campagneId: 'campagne_id',
+      date: 'date_consommation',
+      type: 'type_consommation',
+      montant: 'montant',
+      fournisseur: 'fournisseur',
+      referencePiece: 'reference_piece',
+    },
+    defaults: { nature: 'consommation' },
+  },
+  {
+    localStore: 'imputations',
+    table: 'imputations',
+    fields: { code: 'code', libelle: 'libelle', type: 'type', categorie: 'categorie' },
+  },
+  {
+    localStore: 'budget_previsions',
+    table: 'budget_previsions',
+    fields: {
+      campagneId: 'campagne_id',
+      imputationId: 'imputation_id',
+      libelle: 'libelle',
+      montantPrevu: 'montant_prevu',
+      type: 'type',
+    },
+  },
 ]
 
 function corsHeaders(request: NextRequest): Record<string, string> {
   const origin = request.headers.get('origin') || ''
   const allowed =
     origin === 'https://www.dembasolution.com' ||
+    origin === 'https://dembasolution.com' ||
     /^http:\/\/(127\.0\.0\.1|localhost):(4173|3000|3001|3005)$/.test(origin)
   return {
     'Access-Control-Allow-Origin': allowed ? origin : 'https://www.dembasolution.com',
@@ -92,7 +211,6 @@ export async function OPTIONS(request: NextRequest) {
 }
 
 async function resolveAuthenticatedClient(body?: { email?: string; password?: string } | null) {
-  // 1. Direct email/password auth (Desktop Local -> SaaS)
   if (body?.email && body?.password) {
     const sb = createSupabaseJsClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -109,7 +227,6 @@ async function resolveAuthenticatedClient(body?: { email?: string; password?: st
     return { sb, user: data.user }
   }
 
-  // 2. Active SaaS cookie session (Mobile /local-app same-origin)
   const sb = await createServerSupabase()
   const { data } = await sb.auth.getUser()
   if (!data?.user) {
@@ -142,47 +259,89 @@ async function resolveTenantContext(sb: any, userId: string) {
   return { tenantId, orgName }
 }
 
+async function fetchAllTableRows(sb: any, table: string, tenantId: string | null): Promise<any[]> {
+  const PAGE_SIZE = 1000
+  const MAX_PAGES = 20
+
+  const runPaged = async (filterByTenant: boolean): Promise<{ rows: any[]; ok: boolean }> => {
+    const all: any[] = []
+    for (let page = 0; page < MAX_PAGES; page++) {
+      let q = sb.from(table).select('*').range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
+      if (filterByTenant && tenantId) q = q.eq('gie_id', tenantId)
+      const { data, error } = await q
+      if (error) return { rows: [], ok: false }
+      if (!Array.isArray(data) || data.length === 0) break
+      all.push(...data)
+      if (data.length < PAGE_SIZE) break
+    }
+    return { rows: all, ok: true }
+  }
+
+  // Try scoped by gie_id first; if the table doesn't have a gie_id column, fall back to RLS-scoped select
+  if (tenantId) {
+    const first = await runPaged(true)
+    if (first.ok) return first.rows
+  }
+  const fallback = await runPaged(false)
+  return fallback.ok ? fallback.rows : []
+}
+
 async function exportTenantData(sb: any, user: any) {
   const { tenantId, orgName } = await resolveTenantContext(sb, user.id)
-  const stores: Record<string, any[]> = {}
+  const rawTables: Record<string, any[]> = {}
   const counts: Record<string, number> = {}
 
-  for (const m of STORE_MAPPINGS) {
+  for (const tbl of ALL_TENANT_TABLES) {
     try {
-      let q = sb.from(m.table).select('*').limit(500)
-      if (tenantId) q = q.eq('gie_id', tenantId)
-      const { data: rows, error } = await q
-      if (error || !Array.isArray(rows)) continue
-      const mapped = rows.map((row: any) => {
-        const rec: Record<string, any> = {
-          id: String(row.id || crypto.randomUUID()),
-          updatedAt: String(row.updated_at || row.created_at || new Date().toISOString()),
-        }
-        for (const [localKey, dbCol] of Object.entries(m.fields)) {
-          if (row[dbCol] !== undefined && row[dbCol] !== null) {
-            rec[localKey] = row[dbCol]
-          }
-        }
-        return rec
-      })
-      stores[m.localStore] = mapped
-      counts[m.localStore] = mapped.length
+      const rows = await fetchAllTableRows(sb, tbl, tenantId)
+      rawTables[tbl] = rows
+      if (rows.length > 0) counts[tbl] = rows.length
     } catch {
-      // Skip unavailable table without blocking other modules
+      rawTables[tbl] = []
     }
   }
 
-  const rawTables: Record<string, any[]> = {}
-  for (const tbl of ALL_TENANT_TABLES) {
-    try {
-      let q = sb.from(tbl).select('*').limit(500)
-      const { data: rRows, error: rErr } = await q
-      if (!rErr && Array.isArray(rRows)) {
-        rawTables[tbl] = rRows
-        counts[tbl] = rRows.length
-      }
-    } catch {}
+  // Build intrant price lookup so distributions always have prixUnitaire
+  const intrantPrices = new Map<string, number>()
+  for (const intr of rawTables['intrants'] || []) {
+    if (intr?.id) intrantPrices.set(String(intr.id), Number(intr.prix_unitaire || 0))
   }
+  const compteNames = new Map<string, string>()
+  for (const c of rawTables['comptes'] || []) {
+    if (c?.id) compteNames.set(String(c.id), String(c.nom || c.type || 'Caisse'))
+  }
+
+  const stores: Record<string, any[]> = {}
+  for (const m of STORE_MAPPINGS) {
+    const rows = rawTables[m.table] || []
+    const mapped = rows.map((row: any) => {
+      const rec: Record<string, any> = {
+        ...row,
+        id: String(row.id || crypto.randomUUID()),
+        updatedAt: String(row.updated_at || row.created_at || new Date().toISOString()),
+        ...(m.defaults || {}),
+      }
+      for (const [localKey, dbCol] of Object.entries(m.fields)) {
+        if (row[dbCol] !== undefined && row[dbCol] !== null) {
+          rec[localKey] = row[dbCol]
+        }
+      }
+      if (m.localStore === 'distributions' && !rec.prixUnitaire && rec.intrantId) {
+        rec.prixUnitaire = intrantPrices.get(String(rec.intrantId)) || 0
+      }
+      if (m.localStore === 'transactions' && rec.compteId && compteNames.has(String(rec.compteId))) {
+        rec.compte = compteNames.get(String(rec.compteId))
+      }
+      if (m.localStore === 'remboursements') {
+        const modeRaw = String(rec.mode || '').toLowerCase()
+        rec.mode = modeRaw.includes('nature') ? 'nature' : 'especes'
+      }
+      return rec
+    })
+    stores[m.localStore] = mapped
+  }
+
+  const totalRawRecords = Object.values(rawTables).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0)
 
   return {
     ok: true,
@@ -193,6 +352,7 @@ async function exportTenantData(sb: any, user: any) {
     tenantId,
     stores,
     counts,
+    totalRawRecords,
     exportedAt: new Date().toISOString(),
   }
 }
@@ -218,7 +378,6 @@ async function importLocalData(sb: any, user: any, incomingStores: Record<string
       }
       if (Object.keys(row).length === 0) continue
       try {
-        // Use idempotent upsert when local ID is a valid UUID
         const isUuid = typeof item.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.id)
         if (isUuid) {
           row.id = item.id
@@ -228,9 +387,7 @@ async function importLocalData(sb: any, user: any, incomingStores: Record<string
           const { error } = await sb.from(m.table).insert(row)
           if (!error) okCount++
         }
-      } catch {
-        // Keep going for other rows
-      }
+      } catch {}
     }
     importedCounts[m.localStore] = okCount
     if (okCount === 0 && items.length > 0) skippedTables.push(m.table)
