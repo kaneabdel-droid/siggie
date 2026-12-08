@@ -2,12 +2,13 @@ import crypto from 'crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSharedAdminUser } from '@/utils/supabase/admin-identity'
 import { isAdminEmail } from '@/lib/admin/auth'
+import { createAdminClient } from '@/utils/supabase/admin'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export type LocalLicenseTier = 'standard' | 'medium' | 'premium'
-export type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended'
+export type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended' | 'free'
 
 const LOCAL_TIER_PRICES: Record<LocalLicenseTier, number> = {
   standard: 150000,
@@ -118,11 +119,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const totalPrice = LOCAL_TIER_PRICES[tier]
+    const totalPrice = paymentStatus === 'free' ? 0 : LOCAL_TIER_PRICES[tier]
     const paidAmount =
-      paymentStatus === 'full'
-        ? totalPrice
-        : Math.min(totalPrice, Math.max(0, tranche1Paid || Math.round(totalPrice / 2)))
+      paymentStatus === 'free'
+        ? 0
+        : paymentStatus === 'full'
+          ? totalPrice
+          : Math.min(totalPrice, Math.max(0, tranche1Paid || Math.round(totalPrice / 2)))
     const remainingAmount = Math.max(0, totalPrice - paidAmount)
 
     const payload = {
@@ -135,7 +138,7 @@ export async function POST(request: NextRequest) {
       total: totalPrice,
       paid: paidAmount,
       rem: remainingAmount,
-      due: paymentStatus === 'tranche_1' ? tranche2DueDate : null,
+      due: paymentStatus === 'tranche_1' || paymentStatus === 'free' ? tranche2DueDate : null,
       dev: boundDeviceHash,
       iat: new Date().toISOString().slice(0, 10),
     }
@@ -159,5 +162,23 @@ export async function POST(request: NextRequest) {
       { error: err instanceof Error ? err.message : 'Erreur lors de la signature de la clé.' },
       { status: 500 }
     )
+  }
+}
+
+export async function GET() {
+  try {
+    const sharedUser = await getSharedAdminUser()
+    if (!isAdminEmail(sharedUser?.email)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    const { data, error } = await createAdminClient()
+      .from('abonnement_paiements')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50)
+    if (error) return NextResponse.json({ subscriptions: [] })
+    return NextResponse.json({ subscriptions: data || [] })
+  } catch {
+    return NextResponse.json({ subscriptions: [] })
   }
 }

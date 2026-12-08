@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { KeyRound, Copy, Check, ShieldAlert, ShieldCheck, RefreshCw, Laptop, AlertTriangle } from 'lucide-react'
 
 type LocalLicenseTier = 'standard' | 'medium' | 'premium'
-type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended'
+type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended' | 'free'
 
 const LOCAL_TIER_PRICES: Record<LocalLicenseTier, number> = {
   standard: 150000,
@@ -20,13 +20,15 @@ export default function LicencesClient({ hasSigningKey = true }: { hasSigningKey
   const [result, setResult] = useState<{ licenseKey: string; payload: any } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [saasSubscriptions, setSaasSubscriptions] = useState<any[]>([])
   const [history, setHistory] = useState<{ id: string; org: string; tier: string; pay: string; maxDevices: number; due: string | null; key: string; at: string }[]>([])
 
   useEffect(() => {
+    fetch('/api/admin/licences', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => { if (Array.isArray(d?.subscriptions)) setSaasSubscriptions(d.subscriptions) }).catch(() => { })
     try {
       const raw = window.localStorage.getItem('demba_lic_history_siggie')
       if (raw) setHistory(JSON.parse(raw))
-    } catch {}
+    } catch { }
   }, [])
 
   // Update code state
@@ -212,6 +214,7 @@ export default function LicencesClient({ hasSigningKey = true }: { hasSigningKey
                 className={inputClass}
               >
                 <option value="full">Paiement intégral (Licence illimitée définitive)</option>
+                <option value="free">Licence gratuite (0 FCFA — multi-postes)</option>
                 <option value="tranche_1">1re tranche réglée (Suspendue si 2e tranche impayée)</option>
                 <option value="suspended">Code de suspension immédiate (Impayé 2e tranche)</option>
               </select>
@@ -228,6 +231,25 @@ export default function LicencesClient({ hasSigningKey = true }: { hasSigningKey
               />
             </div>
           </div>
+
+          {paymentStatus === 'free' && (
+            <div className="rounded-lg border border-success/40 bg-success/10 p-4 space-y-2">
+              <div className="text-xs font-semibold text-foreground">
+                Licence gratuite — 0 FCFA ({maxDevices} poste(s) autorisé(s))
+              </div>
+              <div>
+                <label htmlFor="tranche2DueDate" className="block text-xs text-foreground-muted">
+                  Date d’expiration (optionnel — laisser vide pour une licence gratuite illimitée)
+                </label>
+                <input
+                  id="tranche2DueDate"
+                  name="tranche2DueDate"
+                  type="date"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          )}
 
           {paymentStatus === 'tranche_1' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border border-warning/40 bg-warning/10 p-4">
@@ -289,24 +311,25 @@ export default function LicencesClient({ hasSigningKey = true }: { hasSigningKey
             <h2 className="text-base font-semibold text-foreground mb-3">Clé générée</h2>
             {result ? (
               <div className="space-y-4">
-                <div className={`rounded-lg p-3 text-xs font-medium flex items-center gap-2 ${
-                  result.payload.pay === 'full'
+                <div className={`rounded-lg p-3 text-xs font-medium flex items-center gap-2 ${result.payload.pay === 'full' || result.payload.pay === 'free'
                     ? 'bg-success/10 text-success border border-success/30'
                     : result.payload.pay === 'tranche_1'
                       ? 'bg-warning/10 text-warning border border-warning/30'
                       : 'bg-danger/10 text-danger border border-danger/30'
-                }`}>
-                  {result.payload.pay === 'full' ? (
+                  }`}>
+                  {result.payload.pay === 'full' || result.payload.pay === 'free' ? (
                     <ShieldCheck className="h-4 w-4 shrink-0" />
                   ) : (
                     <ShieldAlert className="h-4 w-4 shrink-0" />
                   )}
                   <span>
-                    {result.payload.pay === 'full'
-                      ? `Licence ILLIMITÉE (${result.payload.tier.toUpperCase()} — ${result.payload.maxDevices} poste(s))`
-                      : result.payload.pay === 'tranche_1'
-                        ? `Tranche 1 (${result.payload.paid.toLocaleString('fr-FR')} F reçus — Solde ${result.payload.rem.toLocaleString('fr-FR')} F avant le ${result.payload.due})`
-                        : `Code de SUSPENSION (ID ${result.payload.id})`}
+                    {result.payload.pay === 'free'
+                      ? `Licence GRATUITE (${result.payload.tier.toUpperCase()} — ${result.payload.maxDevices} poste(s)${result.payload.due ? ` · jusqu'au ${result.payload.due}` : ' · illimitée'})`
+                      : result.payload.pay === 'full'
+                        ? `Licence ILLIMITÉE (${result.payload.tier.toUpperCase()} — ${result.payload.maxDevices} poste(s))`
+                        : result.payload.pay === 'tranche_1'
+                          ? `Tranche 1 (${result.payload.paid.toLocaleString('fr-FR')} F reçus — Solde ${result.payload.rem.toLocaleString('fr-FR')} F avant le ${result.payload.due})`
+                          : `Code de SUSPENSION (ID ${result.payload.id})`}
                   </span>
                 </div>
 
@@ -424,6 +447,41 @@ export default function LicencesClient({ hasSigningKey = true }: { hasSigningKey
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border border-surface-border bg-surface p-6 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold text-base">Abonnements SaaS &amp; Paiements enregistrés ({saasSubscriptions.length})</h2>
+          <span className="text-xs text-foreground-muted">Synchronisé avec Supabase</span>
+        </div>
+        {saasSubscriptions.length === 0 ? (
+          <p className="text-xs text-foreground-muted">Aucun abonnement enregistré pour le moment.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-foreground-muted border-b border-surface-border">
+                <tr>
+                  <th className="text-left py-2">Date</th>
+                  <th className="text-left py-2">Palier / Plan</th>
+                  <th className="text-left py-2">Montant</th>
+                  <th className="text-left py-2">Statut</th>
+                  <th className="text-left py-2">Moyen / Provider</th>
+                </tr>
+              </thead>
+              <tbody>
+                {saasSubscriptions.slice(0, 20).map((s: any, idx: number) => (
+                  <tr key={String(s.id || idx)} className="border-b border-surface-border/50">
+                    <td className="py-2 text-foreground-muted">{String(s.created_at || '').slice(0, 10) || '—'}</td>
+                    <td className="py-2 font-semibold uppercase">{String(s.palier || s.plan || s.tier || '—')}</td>
+                    <td className="py-2 font-bold">{Number(s.montant_fcfa || s.montant || s.amount || 0).toLocaleString('fr-FR')} F</td>
+                    <td className="py-2">{String(s.statut || s.status || '—')}</td>
+                    <td className="py-2 text-foreground-muted">{String(s.provider || s.moyen_paiement || '—')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { getSharedAdminUser } from '@/utils/supabase/admin-identity'
 import { isAdminEmail } from '@/lib/admin/auth'
 
 export type LocalLicenseTier = 'standard' | 'medium' | 'premium'
-export type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended'
+export type LocalPaymentStatus = 'full' | 'tranche_1' | 'suspended' | 'free'
 
 const LOCAL_TIER_PRICES: Record<LocalLicenseTier, number> = {
   standard: 150000,
@@ -51,8 +51,13 @@ export async function genererCleLicenceLocale(formData: FormData) {
     return { error: 'Veuillez préciser la date d’échéance de la 2e tranche (date de suspension si non soldée).' }
   }
 
-  const totalPrice = LOCAL_TIER_PRICES[tier]
-  const paidAmount = paymentStatus === 'full' ? totalPrice : Math.min(totalPrice, Math.max(0, tranche1Paid || Math.round(totalPrice / 2)))
+  const totalPrice = paymentStatus === 'free' ? 0 : LOCAL_TIER_PRICES[tier]
+  const paidAmount =
+    paymentStatus === 'free'
+      ? 0
+      : paymentStatus === 'full'
+        ? totalPrice
+        : Math.min(totalPrice, Math.max(0, tranche1Paid || Math.round(totalPrice / 2)))
   const remainingAmount = Math.max(0, totalPrice - paidAmount)
 
   const payload = {
@@ -65,7 +70,7 @@ export async function genererCleLicenceLocale(formData: FormData) {
     total: totalPrice,
     paid: paidAmount,
     rem: remainingAmount,
-    due: paymentStatus === 'tranche_1' ? tranche2DueDate : null,
+    due: paymentStatus === 'tranche_1' || paymentStatus === 'free' ? tranche2DueDate : null,
     dev: boundDeviceHash,
     iat: new Date().toISOString().slice(0, 10),
   }
