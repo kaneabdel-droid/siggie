@@ -47,6 +47,17 @@ function createAdminIdentityMiddlewareClient(
 }
 
 export async function updateSession(request: NextRequest) {
+  // En mode local autonome (SIGGIE Local), aucune redirection vers Supabase distant :
+  // la racine `/` mène directement au tableau de bord `/dashboard`.
+  if (process.env.DEMBA_LOCAL_MODE === '1') {
+    if (request.nextUrl.pathname === '/' || request.nextUrl.pathname === '/login') {
+      const url = request.nextUrl.clone()
+      url.pathname = '/dashboard'
+      return NextResponse.redirect(url)
+    }
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })

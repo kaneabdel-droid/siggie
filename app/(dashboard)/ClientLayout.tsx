@@ -27,6 +27,7 @@ import {
   UploadCloud,
   CheckSquare,
   BookOpenCheck,
+  RefreshCw,
 } from 'lucide-react'
 import { DeviseProvider } from '@/components/DeviseProvider'
 
@@ -91,6 +92,9 @@ export default function ClientLayout({
     { key: 'abonnement', href: '/abonnement', icon: Shield },
     { key: 'parametres', href: '/parametres', icon: Settings },
     { key: 'importDonnees', href: '/parametres/import', icon: UploadCloud },
+    ...(process.env.NEXT_PUBLIC_DEMBA_LOCAL_MODE === '1'
+      ? [{ key: 'localSync', href: '/local-sync', icon: RefreshCw }]
+      : []),
     { key: 'support', href: '/support', icon: LifeBuoy },
   ]
 
@@ -184,7 +188,7 @@ export default function ClientLayout({
                               className={`h-6 w-6 shrink-0 ${pathname === item.href ? 'text-white' : 'text-foreground-muted group-hover:text-foreground'}`}
                               aria-hidden="true"
                             />
-                            <span className="truncate">{dict.sidebar[item.key]}</span>
+                            <span className="truncate">{dict.sidebar[item.key] || (item.key === 'localSync' ? 'Synchro SaaS ↔ Local' : item.key)}</span>
                           </Link>
                         </li>
                       ))}
@@ -224,7 +228,7 @@ export default function ClientLayout({
                           className={`h-6 w-6 shrink-0 ${pathname === item.href ? 'text-white' : 'text-foreground-muted group-hover:text-foreground'}`}
                           aria-hidden="true"
                         />
-                        <span className="truncate">{dict.sidebar[item.key]}</span>
+                        <span className="truncate">{dict.sidebar[item.key] || (item.key === 'localSync' ? 'Synchro SaaS ↔ Local' : item.key)}</span>
                       </Link>
                     </li>
                   ))}

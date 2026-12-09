@@ -1,7 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
+import { createLocalSupabaseServerClient } from '@/lib/local-engine/query-engine'
 
-export async function createClient() {
+export async function createClient(): Promise<SupabaseClient<any, 'public', any>> {
+  if (process.env.DEMBA_LOCAL_MODE === '1') {
+    return createLocalSupabaseServerClient() as unknown as SupabaseClient<any, 'public', any>
+  }
   const cookieStore = await cookies()
 
   return createServerClient(

@@ -6,6 +6,8 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const ALL_TENANT_TABLES: string[] = [
+  'gies',
+  'utilisateurs',
   'membres',
   'campagnes',
   'campagne_speculations',
@@ -279,6 +281,10 @@ async function fetchAllTableRows(sb: any, table: string, tenantId: string | null
 
   // Try scoped by gie_id first; if the table doesn't have a gie_id column, fall back to RLS-scoped select
   if (tenantId) {
+    if (table === 'gies') {
+      const { data, error } = await sb.from('gies').select('*').eq('id', tenantId)
+      if (!error && Array.isArray(data)) return data
+    }
     const first = await runPaged(true)
     if (first.ok) return first.rows
   }
@@ -349,6 +355,7 @@ async function exportTenantData(sb: any, user: any) {
     app: 'siggie',
     organizationName: orgName,
     userEmail: user.email || '',
+    userId: user.id || null,
     tenantId,
     stores,
     counts,

@@ -52,10 +52,14 @@ const securityHeaders = [
   },
 ];
 
+const isLocalMode = process.env.DEMBA_LOCAL_MODE === '1';
+
 const nextConfig: NextConfig = {
+  ...(isLocalMode ? { output: 'standalone' as const } : {}),
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   async headers() {
+    if (isLocalMode) return [];
     return [
       {
         source: "/sw.js",
