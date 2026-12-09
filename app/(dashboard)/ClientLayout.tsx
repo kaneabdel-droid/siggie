@@ -103,6 +103,17 @@ export default function ClientLayout({
   }, [pathname])
 
   useEffect(() => {
+    // En mode local autonome (DEMBA_LOCAL_MODE=1), le serveur tourne déjà sur 127.0.0.1 :
+    // ne jamais lancer le pré-chargement de 13 routes en parallèle ni le SW SaaS.
+    if (process.env.NEXT_PUBLIC_DEMBA_LOCAL_MODE === '1') {
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((r) => r.unregister().catch(() => {}))
+        }).catch(() => {})
+      }
+      return
+    }
+
     // S'assurer que le cookie hors-ligne est actif pour le Service Worker
     document.cookie = 'demba_offline_active=1; path=/; max-age=2592000; SameSite=Lax'
 
