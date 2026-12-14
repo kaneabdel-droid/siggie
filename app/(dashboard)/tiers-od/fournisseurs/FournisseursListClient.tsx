@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { Search, Truck, Phone, MapPin, FileSpreadsheet, Eye } from 'lucide-react'
+import { Search, Truck, Phone, MapPin, FileSpreadsheet, Eye, Pencil, X } from 'lucide-react'
 import Link from 'next/link'
-import { FournisseurSummary } from '@/app/(dashboard)/bilans/releve-fournisseur/actions'
+import { useRouter } from 'next/navigation'
+import { FournisseurSummary, renameFournisseur } from '@/app/(dashboard)/bilans/releve-fournisseur/actions'
 import AddFournisseurModal from '@/app/(dashboard)/bilans/releve-fournisseur/AddFournisseurModal'
 import EditSoldeInitialFournisseurModal from '@/app/(dashboard)/bilans/releve-fournisseur/EditSoldeInitialFournisseurModal'
 import { useUnite } from '@/components/DeviseProvider'
@@ -17,9 +18,55 @@ export default function FournisseursListClient({
   dict: any
   locale?: string
 }) {
+  const router = useRouter()
   const unite = useUnite()
   const [fournisseurs, setFournisseurs] = useState<FournisseurSummary[]>(initialFournisseurs)
   const [query, setQuery] = useState('')
+  const [editingFournisseur, setEditingFournisseur] = useState<FournisseurSummary | null>(null)
+  const [editNom, setEditNom] = useState('')
+  const [editTel, setEditTel] = useState('')
+  const [editAdresse, setEditAdresse] = useState('')
+  const [savingRename, setSavingRename] = useState(false)
+  const [renameError, setRenameError] = useState('')
+
+  const handleOpenRename = (f: FournisseurSummary) => {
+    setEditingFournisseur(f)
+    setEditNom(f.nom)
+    setEditTel(f.telephone || '')
+    setEditAdresse(f.adresse || '')
+    setRenameError('')
+  }
+
+  const handleSaveRename = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingFournisseur) return
+    setSavingRename(true)
+    setRenameError('')
+    const res = await renameFournisseur(
+      editingFournisseur.id,
+      editingFournisseur.nom,
+      editNom,
+      editTel,
+      editAdresse
+    )
+    setSavingRename(false)
+    if ((res as any)?.error) {
+      setRenameError((res as any).error)
+      return
+    }
+    const updatedNom = (res as any).nom || editNom.trim()
+    setFournisseurs((prev) =>
+      prev
+        .map((f) =>
+          f.id === editingFournisseur.id
+            ? { ...f, nom: updatedNom, telephone: editTel.trim() || null, adresse: editAdresse.trim() || null }
+            : f
+        )
+        .sort((a, b) => a.nom.localeCompare(b.nom))
+    )
+    setEditingFournisseur(null)
+    router.refresh()
+  }
 
   const handleFournisseurCreated = (newFournisseur: any) => {
     setFournisseurs((prev) => [...prev, newFournisseur].sort((a, b) => a.nom.localeCompare(b.nom)))
@@ -224,6 +271,15 @@ export default function FournisseursListClient({
                         </td>
                         <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
                           <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenRename(f)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-surface hover:bg-background text-foreground border border-surface-border shadow-2xs transition-colors"
+                              title="Renommer ce fournisseur"
+                            >
+                              <Pencil className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Renommer</span>
+                            </button>
                             <EditSoldeInitialFournisseurModal
                               fournisseur={f}
                               onSuccess={() => window.location.reload()}
@@ -253,6 +309,57 @@ export default function FournisseursListClient({
           </div>
         </div>
       </div>
+      {editingFournisseur && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setEditingFournisseur(null)}>
+          <div className="w-full max-w-md rounded-xl border border-surface-border bg-surface p-5 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-surface-border pb-3">
+              <h3 className="text-base font-semibold text-foreground">Renommer le compte fournisseur</h3>
+              <button type="button" onClick={() => setEditingFournisseur(null)} className="text-foreground-muted hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveRename} className="space-y-3">
+              {renameError && <div className="rounded-md bg-danger/10 p-2.5 text-xs text-danger">{renameError}</div>}
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">Nom / Raison sociale *</label>
+                <input
+                  type="text"
+                  required
+                  value={editNom}
+                  onChange={(e) => setEditNom(e.target.value)}
+                  className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">Téléphone</label>
+                <input
+                  type="text"
+                  value={editTel}
+                  onChange={(e) => setEditTel(e.target.value)}
+                  className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">Adresse</label>
+                <input
+                  type="text"
+                  value={editAdresse}
+                  onChange={(e) => setEditAdresse(e.target.value)}
+                  className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingFournisseur(null)} className="rounded-md border border-surface-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-background">
+                  Annuler
+                </button>
+                <button type="submit" disabled={savingRename} className="rounded-md bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50">
+                  {savingRename ? 'Enregistrement...' : 'Enregistrer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

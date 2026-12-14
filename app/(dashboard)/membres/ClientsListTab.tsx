@@ -1,10 +1,12 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { Search, UserPlus, Phone, Tag, Eye, FileSpreadsheet } from 'lucide-react'
+import { Search, UserPlus, Phone, Tag, Eye, FileSpreadsheet, Pencil, X } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import FicheClientModal from '@/components/FicheClientModal'
 import AddClientModal from '@/app/(dashboard)/bilans/releve-client/AddClientModal'
+import { renameClient } from '@/app/(dashboard)/bilans/releve-client/actions'
 
 type ClientItem = {
   id: string
@@ -24,8 +26,45 @@ export default function ClientsListTab({
   dict: any
   locale?: string
 }) {
+  const router = useRouter()
   const [clients, setClients] = useState<ClientItem[]>(initialClients)
   const [query, setQuery] = useState('')
+  const [editingClient, setEditingClient] = useState<ClientItem | null>(null)
+  const [editNom, setEditNom] = useState('')
+  const [editTel, setEditTel] = useState('')
+  const [savingRename, setSavingRename] = useState(false)
+  const [renameError, setRenameError] = useState('')
+
+  const handleOpenRename = (c: ClientItem) => {
+    setEditingClient(c)
+    setEditNom(c.nom)
+    setEditTel(c.telephone || '')
+    setRenameError('')
+  }
+
+  const handleSaveRename = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingClient) return
+    setSavingRename(true)
+    setRenameError('')
+    const res = await renameClient(editingClient.id, editNom, editTel)
+    setSavingRename(false)
+    if ((res as any)?.error) {
+      setRenameError((res as any).error)
+      return
+    }
+    setClients((prev) =>
+      prev
+        .map((c) =>
+          c.id === editingClient.id
+            ? { ...c, nom: (res as any).nom || editNom.trim(), telephone: (res as any).telephone ?? (editTel.trim() || null) }
+            : c
+        )
+        .sort((a, b) => a.nom.localeCompare(b.nom))
+    )
+    setEditingClient(null)
+    router.refresh()
+  }
 
   const handleClientCreated = (newClient: ClientItem) => {
     setClients((prev) => [...prev, newClient].sort((a, b) => a.nom.localeCompare(b.nom)))
@@ -135,6 +174,15 @@ export default function ClientsListTab({
                           </td>
                           <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
                             <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenRename(client)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-surface hover:bg-background text-foreground border border-surface-border shadow-2xs transition-colors"
+                                title="Renommer ce client"
+                              >
+                                <Pencil className="w-3.5 h-3.5 text-amber-600" />
+                                <span>Renommer</span>
+                              </button>
                               <FicheClientModal
                                 client={{ ...client, code_client: displayCode }}
                                 gieName={gieName}
@@ -168,6 +216,48 @@ export default function ClientsListTab({
           </div>
         </div>
       </div>
+      {editingClient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setEditingClient(null)}>
+          <div className="w-full max-w-md rounded-xl border border-surface-border bg-surface p-5 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-surface-border pb-3">
+              <h3 className="text-base font-semibold text-foreground">Renommer le compte client</h3>
+              <button type="button" onClick={() => setEditingClient(null)} className="text-foreground-muted hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveRename} className="space-y-3">
+              {renameError && <div className="rounded-md bg-danger/10 p-2.5 text-xs text-danger">{renameError}</div>}
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">Nom / Raison sociale *</label>
+                <input
+                  type="text"
+                  required
+                  value={editNom}
+                  onChange={(e) => setEditNom(e.target.value)}
+                  className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">Téléphone</label>
+                <input
+                  type="text"
+                  value={editTel}
+                  onChange={(e) => setEditTel(e.target.value)}
+                  className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingClient(null)} className="rounded-md border border-surface-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-background">
+                  Annuler
+                </button>
+                <button type="submit" disabled={savingRename} className="rounded-md bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary/90 disabled:opacity-50">
+                  {savingRename ? 'Enregistrement...' : 'Enregistrer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

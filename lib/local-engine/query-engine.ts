@@ -608,6 +608,27 @@ export function createLocalSupabaseServerClient() {
           getPublicUrl(filePath: string) {
             return { data: { publicUrl: `/api/local-uploads/${bucket}/${filePath}` } }
           },
+          async list(prefix?: string) {
+            try {
+              const dir = path.join(getLocalUploadsDir(), bucket, prefix || '')
+              if (!fs.existsSync(dir)) return { data: [], error: null }
+              const entries = fs.readdirSync(dir, { withFileTypes: true })
+              const files = entries
+                .filter((e) => e.isFile())
+                .map((e) => {
+                  let createdAt = new Date().toISOString()
+                  try {
+                    const st = fs.statSync(path.join(dir, e.name))
+                    createdAt = (st.birthtime || st.mtime).toISOString()
+                  } catch {}
+                  return { name: e.name, created_at: createdAt }
+                })
+                .sort((a, b) => b.created_at.localeCompare(a.created_at))
+              return { data: files, error: null }
+            } catch (err) {
+              return { data: [], error: { message: err instanceof Error ? err.message : 'List error' } }
+            }
+          },
         }
       },
     },

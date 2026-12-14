@@ -118,20 +118,34 @@ export default function ReleveMembreClient({
     if (!searchTerm.trim()) return lignes
     const term = searchTerm.toLowerCase().trim()
     return lignes.filter((l) => {
-      const desig = String(l.designation || '').toLowerCase()
-      const type = String(l.type || '').toLowerCase()
-      const mont = String(l.montant || '')
-      const dateStr = String(l.date || '')
-      const piece = String(l.reference_piece || '').toLowerCase()
+      const campagne = String(l.campagne || '').toLowerCase()
+      const typeLigne = String(l.type_ligne || '').toLowerCase()
+      const montFacture = String(l.montant_facture ?? '')
+      const montPaye = String(l.montant_paye ?? '')
+      const montRistourne = String(l.montant_ristourne ?? '')
+      const solde = String(l.solde_progressif ?? '')
+      const dateStr = String(l.date || '').toLowerCase()
+      const dateFmt = l.date ? new Date(l.date).toLocaleDateString(dateLocale).toLowerCase() : ''
+      const rawPiece = String(l.raw?.reference_piece || '').toLowerCase()
+      const rawMotif = String(l.raw?.motif || '').toLowerCase()
+      const rawPresta = String(l.raw?.type_prestation || '').toLowerCase()
+      const rawProduit = String(l.raw?.produit_nature || '').toLowerCase()
       return (
-        desig.includes(term) ||
-        type.includes(term) ||
-        mont.includes(term) ||
+        campagne.includes(term) ||
+        typeLigne.includes(term) ||
+        montFacture.includes(term) ||
+        montPaye.includes(term) ||
+        montRistourne.includes(term) ||
+        solde.includes(term) ||
         dateStr.includes(term) ||
-        piece.includes(term)
+        dateFmt.includes(term) ||
+        rawPiece.includes(term) ||
+        rawMotif.includes(term) ||
+        rawPresta.includes(term) ||
+        rawProduit.includes(term)
       )
     })
-  }, [lignes, searchTerm])
+  }, [lignes, searchTerm, dateLocale])
 
   if (membres.length === 0) {
     return (
@@ -223,9 +237,8 @@ export default function ReleveMembreClient({
             </p>
           </div>
           <div
-            className={`overflow-hidden rounded-lg px-4 py-5 shadow sm:p-6 max-w-xs ${
-              soldeFinal > 0 ? 'bg-danger' : 'bg-success'
-            } text-white`}
+            className={`overflow-hidden rounded-lg px-4 py-5 shadow sm:p-6 max-w-xs ${soldeFinal > 0 ? 'bg-danger' : 'bg-success'
+              } text-white`}
           >
             <dt className="text-sm font-medium text-white/90">
               {soldeFinal < 0 ? `${t.current_balance} (Surplus à ristourner)` : t.current_balance}
@@ -304,10 +317,10 @@ export default function ReleveMembreClient({
                     l.type_ligne === 'facture_campagne' && l.raw
                       ? { ...l.raw, type_document: 'campagne' as const }
                       : l.type_ligne === 'prestation_materiel' && l.raw
-                      ? { ...l.raw, type_document: 'prestation' as const, tiers_type: 'membre' }
-                      : l.type_ligne === 'vente_stock' && l.raw
-                      ? { ...l.raw, type_document: 'vente_stock' as const, tiers_type: 'membre', montant_total: l.montant_facture }
-                      : null
+                        ? { ...l.raw, type_document: 'prestation' as const, tiers_type: 'membre' }
+                        : l.type_ligne === 'vente_stock' && l.raw
+                          ? { ...l.raw, type_document: 'vente_stock' as const, tiers_type: 'membre', montant_total: l.montant_facture }
+                          : null
 
                   return (
                     <tr key={l.id} className="hover:bg-surface-hover transition-colors">

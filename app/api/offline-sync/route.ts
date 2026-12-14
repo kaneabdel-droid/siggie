@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { getTenantContext } from '@/utils/supabase/tenant'
 import { revalidatePath } from 'next/cache'
+import { addTransaction } from '@/app/(dashboard)/tresorerie/actions'
 
 export async function GET() {
   return NextResponse.json({ status: 'online', service: 'siggie-sync', timestamp: Date.now() })
@@ -43,26 +44,32 @@ export async function POST(req: NextRequest) {
     }
 
     if (actionType === 'transaction_tresorerie' || actionType === 'tresorerie') {
-      const { compte_id, type_transaction, montant, motif, date_transaction } = payload
+      const result = await addTransaction({
+        compte_id: payload.compte_id,
+        type_transaction: payload.type_transaction || 'entree',
+        montant: Number(payload.montant) || 0,
+        motif: payload.motif ? `${payload.motif} [Sync Hors-Ligne]` : 'Transaction [Sync Hors-Ligne]',
+        date_transaction: payload.date_transaction || new Date().toISOString().split('T')[0],
+        type_piece: payload.type_piece,
+        reference_piece: payload.reference_piece,
+        imputation_id: payload.imputation_id || undefined,
+        campagne_id: payload.campagne_id || undefined,
+        tiers_type: payload.tiers_type,
+        tiers_nom: payload.tiers_nom,
+        tiers_id: payload.tiers_id,
+        compte_destination_id: payload.compte_destination_id,
+        materiel_id: payload.materiel_id,
+        materiel_nom: payload.materiel_nom,
+        is_remboursement: payload.is_remboursement,
+        mode_remboursement: payload.mode_remboursement,
+        montant_remboursement: payload.montant_remboursement,
+      })
 
-      const { data, error } = await supabase
-        .from('transactions')
-        .insert({
-          gie_id: tenant.gieId,
-          compte_id: compte_id || null,
-          type_transaction: type_transaction || 'entree',
-          montant: Number(montant) || 0,
-          motif: motif ? `${motif} [Sync Hors-Ligne]` : 'Transaction [Sync Hors-Ligne]',
-          date_transaction: date_transaction || new Date().toISOString().split('T')[0],
-        })
-        .select()
-        .single()
+      if (result?.error) {
+        return NextResponse.json({ error: result.error }, { status: 400 })
+      }
 
-      if (error) throw error
-
-      revalidatePath('/tresorerie')
-      revalidatePath('/dashboard')
-      return NextResponse.json({ success: true, id: data.id })
+      return NextResponse.json({ success: true })
     }
 
     if (actionType === 'distribution' || actionType === 'distribution_intrant') {

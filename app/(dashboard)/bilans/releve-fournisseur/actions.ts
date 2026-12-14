@@ -878,3 +878,112 @@ export async function addPaiementFournisseur(input: {
   return { success: true }
 }
 
+export async function renameFournisseur(
+  fournisseurId: string,
+  oldNom: string,
+  newNom: string,
+  newTelephone?: string,
+  newAdresse?: string
+) {
+  const denied = await requirePermission('tresorerie', 'update')
+  if (denied) return denied as never
+
+  const cleanNew = newNom.trim()
+  const cleanOld = oldNom.trim()
+  if (!cleanNew) return { error: 'Le nom du fournisseur est requis.' }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Non authentifié' }
+
+  const { data: userData } = await supabase
+    .from('utilisateurs')
+    .select('gie_id')
+    .eq('id', user.id)
+    .single()
+
+  if (!userData?.gie_id) return { error: 'GIE introuvable' }
+  const gieId = userData.gie_id
+
+  if (!fournisseurId.startsWith('fournisseur-')) {
+    const { data: ext } = await supabase
+      .from('fournisseurs_externes')
+      .select('id, nom')
+      .eq('id', fournisseurId)
+      .maybeSingle()
+
+    if (ext) {
+      const upd: Record<string, any> = { nom: cleanNew }
+      if (newTelephone !== undefined) upd.telephone = newTelephone.trim() || null
+      if (newAdresse !== undefined) upd.adresse = newAdresse.trim() || null
+      const { error } = await supabase.from('fournisseurs_externes').update(upd).eq('id', fournisseurId)
+      if (error) return { error: error.message }
+    } else {
+      const { data: cliExt } = await supabase
+        .from('clients_externes')
+        .select('id, nom')
+        .eq('id', fournisseurId)
+        .maybeSingle()
+
+      if (cliExt) {
+        const soldeMatch = String(cliExt.nom || '').match(/\[SOLDE_INIT:[^\]]+\]/i)
+        const finalNom = `[FOURNISSEUR] ${cleanNew}${soldeMatch ? ` ${soldeMatch[0]}` : ''}`
+        const upd: Record<string, any> = { nom: finalNom }
+        if (newTelephone !== undefined) upd.telephone = newTelephone.trim() || null
+        const { error } = await supabase.from('clients_externes').update(upd).eq('id', fournisseurId)
+        if (error) return { error: error.message }
+      }
+    }
+  } else {
+    // Fournisseur dynamique: créer une fiche fournisseurs_externes pour persister le nouveau nom/contact
+    await supabase.from('fournisseurs_externes').insert({
+      gie_id: gieId,
+      nom: cleanNew,
+      telephone: newTelephone?.trim() || null,
+      adresse: newAdresse?.trim() || null,
+    })
+  }
+
+  // Propager le renommage dans les tables liées par nom
+  if (cleanOld && cleanOld.toLowerCase() !== cleanNew.toLowerCase()) {
+    const tablesWithFournisseur = ['achats_intrants', 'materiel_consommations', 'materiels']
+    for (const tbl of tablesWithFournisseur) {
+      try {
+        const { data: rows } = await supabase
+          .from(tbl)
+          .select('id, fournisseur')
+          .eq('gie_id', gieId)
+          .ilike('fournisseur', cleanOld)
+        for (const r of rows || []) {
+          if (String(r.fournisseur || '').trim().toLowerCase() === cleanOld.toLowerCase()) {
+            await supabase.from(tbl).update({ fournisseur: cleanNew }).eq('id', r.id)
+          }
+        }
+      } catch {}
+    }
+
+    const { data: txs } = await supabase
+      .from('transactions')
+      .select('id, motif')
+      .eq('gie_id', gieId)
+      .ilike('motif', `%[TIERS:${cleanOld}]%`)
+
+    const escaped = cleanOld.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`\\[TIERS:${escaped}\\]`, 'gi')
+    for (const tx of txs || []) {
+      if (tx.motif) {
+        await supabase
+          .from('transactions')
+          .update({ motif: tx.motif.replace(re, `[TIERS:${cleanNew}]`) })
+          .eq('id', tx.id)
+      }
+    }
+  }
+
+  revalidatePath('/tiers-od/fournisseurs')
+  revalidatePath('/tiers-od/releve-fournisseur')
+  revalidatePath('/bilans/releve-fournisseur')
+  revalidatePath('/tresorerie/journaux')
+  return { success: true, nom: cleanNew }
+}
+

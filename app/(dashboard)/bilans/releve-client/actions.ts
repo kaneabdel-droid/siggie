@@ -1013,3 +1013,86 @@ export async function deletePaiementClient(paiementId: string) {
   revalidatePath('/tresorerie/journaux')
   return { success: true }
 }
+
+export async function renameClient(
+  clientId: string,
+  newNom: string,
+  newTelephone?: string
+) {
+  const denied = await requirePermission('membres', 'update')
+  if (denied) return denied as never
+  const cleanNew = newNom.trim()
+  if (!cleanNew) return { error: 'Le nom du client est requis.' }
+
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Non authentifié' }
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('clients_externes')
+    .select('id, gie_id, nom, telephone')
+    .eq('id', clientId)
+    .single()
+
+  if (fetchErr || !existing) return { error: 'Client introuvable' }
+
+  const oldClean = cleanClientNom(existing.nom)
+  const soldeMatch = String(existing.nom || '').match(/\[SOLDE_INIT:[^\]]+\]/i)
+  const finalNom = soldeMatch ? `${cleanNew} ${soldeMatch[0]}` : cleanNew
+
+  const updatePayload: Record<string, any> = { nom: finalNom }
+  if (newTelephone !== undefined) {
+    updatePayload.telephone = newTelephone.trim() || null
+  }
+
+  const { error: updErr } = await supabase
+    .from('clients_externes')
+    .update(updatePayload)
+    .eq('id', clientId)
+
+  if (updErr) return { error: updErr.message }
+
+  // Propagate rename to client_nom / tiers_nom / [TIERS:...] references
+  if (oldClean && oldClean.toLowerCase() !== cleanNew.toLowerCase()) {
+    await supabase
+      .from('sorties_stock_nature')
+      .update({ tiers_nom: cleanNew })
+      .eq('client_id', clientId)
+
+    const { data: prests } = await supabase
+      .from('materiel_prestations')
+      .select('id, client_nom')
+      .eq('gie_id', existing.gie_id)
+      .ilike('client_nom', oldClean)
+
+    for (const p of prests || []) {
+      if (cleanClientNom(p.client_nom).toLowerCase() === oldClean.toLowerCase()) {
+        await supabase.from('materiel_prestations').update({ client_nom: cleanNew }).eq('id', p.id)
+      }
+    }
+
+    const { data: txs } = await supabase
+      .from('transactions')
+      .select('id, motif')
+      .eq('gie_id', existing.gie_id)
+      .ilike('motif', `%[TIERS:${oldClean}]%`)
+
+    const escaped = oldClean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`\\[TIERS:${escaped}\\]`, 'gi')
+    for (const tx of txs || []) {
+      if (tx.motif) {
+        await supabase
+          .from('transactions')
+          .update({ motif: tx.motif.replace(re, `[TIERS:${cleanNew}]`) })
+          .eq('id', tx.id)
+      }
+    }
+  }
+
+  revalidatePath('/tiers-od/clients')
+  revalidatePath('/membres')
+  revalidatePath('/bilans/releve-client')
+  revalidatePath('/tresorerie/journaux')
+  revalidatePath('/remboursements')
+  return { success: true, nom: cleanNew, telephone: updatePayload.telephone ?? existing.telephone }
+}

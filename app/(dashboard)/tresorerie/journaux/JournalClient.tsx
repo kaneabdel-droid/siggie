@@ -7,6 +7,7 @@ import { getJournal } from '../actions'
 import AddTransactionModal from './AddTransactionModal'
 import TransactionRowActions from './TransactionRowActions'
 import PrintSectionButton from '@/components/PrintSectionButton'
+import { getPendingActions } from '@/lib/offline/offline-storage'
 import {
   Truck,
   ArrowLeftRight,
@@ -105,21 +106,76 @@ export default function JournalClient({
   const fetchJournal = useCallback(async () => {
     if (!selectedCompte) return
     setLoading(true)
-    const res = await getJournal(selectedCompte)
+    const [res, pending] = await Promise.all([
+      getJournal(selectedCompte),
+      getPendingActions().catch(() => []),
+    ])
     setLoading(false)
     if (res?.error) {
       setError(res.error)
     } else {
       setError('')
-      setJournal(res.journal || [])
-      setSoldeInitial(res.soldeInitial || 0)
+      const serverJournal = res.journal || []
+      const baseSoldeInit = res.soldeInitial || 0
+      const pendingTx = (pending || []).filter(
+        (a: any) =>
+          (a.actionType === 'transaction_tresorerie' || a.actionType === 'tresorerie') &&
+          (selectedCompte === 'all' || a.payload?.compte_id === selectedCompte)
+      )
+      if (pendingTx.length > 0) {
+        let runningSolde = serverJournal.length > 0 ? Number(serverJournal[0].solde || 0) : baseSoldeInit
+        const pendingAsc = [...pendingTx].sort((a: any, b: any) => a.createdAt - b.createdAt)
+        const pendingRows = pendingAsc.map((a: any) => {
+          const p = a.payload || {}
+          const entree = p.type_transaction === 'entree' ? Number(p.montant || 0) : 0
+          const sortie = p.type_transaction === 'sortie' ? Number(p.montant || 0) : 0
+          runningSolde = runningSolde + entree - sortie
+          const cObj = comptes.find((c) => c.id === p.compte_id)
+          return {
+            id: a.id,
+            isPendingLocal: true,
+            compte_id: p.compte_id || null,
+            compte_nom: cObj?.nom || 'Compte',
+            date_effective: p.date_transaction || new Date(a.createdAt).toISOString().slice(0, 10),
+            created_at: new Date(a.createdAt).toISOString(),
+            motif_affiche: p.motif || 'Opération locale',
+            motif: p.motif || '',
+            reference_piece: p.reference_piece || null,
+            type_piece: p.type_piece || null,
+            imputation_id: p.imputation_id || null,
+            campagne_id: p.campagne_id || null,
+            materiel_id: p.materiel_id || null,
+            materiel_nom: p.materiel_nom || null,
+            tiers_affiche: p.tiers_nom || '-',
+            entree,
+            sortie,
+            solde: runningSolde,
+          }
+        }).reverse()
+        setJournal([...pendingRows, ...serverJournal])
+      } else {
+        setJournal(serverJournal)
+      }
+      setSoldeInitial(baseSoldeInit)
       setDateSoldeInitial(res.dateSoldeInitial || '')
       setRepartitionMateriel(res.repartitionMateriel || [])
     }
-  }, [selectedCompte])
+  }, [selectedCompte, comptes])
 
   useEffect(() => {
     fetchJournal()
+  }, [fetchJournal])
+
+  useEffect(() => {
+    const onQueueChange = () => {
+      fetchJournal()
+    }
+    window.addEventListener('demba-offline-queue-changed', onQueueChange)
+    window.addEventListener('demba-offline-synced', onQueueChange)
+    return () => {
+      window.removeEventListener('demba-offline-queue-changed', onQueueChange)
+      window.removeEventListener('demba-offline-synced', onQueueChange)
+    }
   }, [fetchJournal])
 
   const currentCompte = comptes.find((c) => c.id === selectedCompte)
@@ -510,11 +566,10 @@ export default function JournalClient({
                   type="button"
                   key={m.nom}
                   onClick={() => setSelectedMaterielFilter(isFiltered ? 'all' : m.nom)}
-                  className={`text-left p-3 rounded-lg border transition-all ${
-                    isFiltered
+                  className={`text-left p-3 rounded-lg border transition-all ${isFiltered
                       ? 'border-primary bg-primary/10 shadow-xs ring-1 ring-primary'
                       : 'border-surface-border bg-background/50 hover:bg-background'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between text-xs font-bold text-foreground">
                     <span className="truncate">{m.nom}</span>
@@ -615,7 +670,14 @@ export default function JournalClient({
                     )}
 
                     <td className="px-6 py-4 text-xs text-foreground">
-                      <div className="font-semibold text-foreground">{ligne.motif_affiche || ligne.motif}</div>
+                      <div className="font-semibold text-foreground flex items-center gap-2 flex-wrap">
+                        <span>{ligne.motif_affiche || ligne.motif}</span>
+                        {ligne.isPendingLocal && (
+                          <span className="inline-flex items-center rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                            Local (en attente)
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         {ligne.reference_piece && (
                           <span className="inline-flex items-center gap-1 rounded bg-background px-1.5 py-0.5 text-[10px] font-mono font-bold text-foreground border border-surface-border shadow-2xs">
@@ -624,9 +686,8 @@ export default function JournalClient({
                           </span>
                         )}
                         {ligne.type_piece && (
-                          <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                            isVirement ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface text-foreground-muted border border-surface-border'
-                          }`}>
+                          <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${isVirement ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-surface text-foreground-muted border border-surface-border'
+                            }`}>
                             {getPieceLabel(ligne.type_piece)}
                           </span>
                         )}
@@ -722,18 +783,22 @@ export default function JournalClient({
                     </td>
 
                     <td className="relative whitespace-nowrap px-6 py-4 text-right text-xs font-medium print:hidden">
-                      <TransactionRowActions
-                        transaction={ligne}
-                        comptes={comptes}
-                        imputations={imputations}
-                        campagnes={campagnes}
-                        clients={clients}
-                        membres={membres}
-                        materiels={materiels}
-                        isCaisseMateriel={isCaisseMateriel}
-                        onSuccess={fetchJournal}
-                        dict={dict}
-                      />
+                      {ligne.isPendingLocal ? (
+                        <span className="text-[11px] text-amber-600 dark:text-amber-400 italic">En attente sync</span>
+                      ) : (
+                        <TransactionRowActions
+                          transaction={ligne}
+                          comptes={comptes}
+                          imputations={imputations}
+                          campagnes={campagnes}
+                          clients={clients}
+                          membres={membres}
+                          materiels={materiels}
+                          isCaisseMateriel={isCaisseMateriel}
+                          onSuccess={fetchJournal}
+                          dict={dict}
+                        />
+                      )}
                     </td>
                   </tr>
                 )

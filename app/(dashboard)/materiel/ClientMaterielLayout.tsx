@@ -20,6 +20,7 @@ export default function ClientMaterielLayout({
     { name: dict.tabs.inventaire, href: '/materiel/inventaire' },
     { name: dict.tabs.budget || 'Budget Matériel', href: '/materiel/budget' },
     { name: dict.tabs.prestations, href: '/materiel/prestations' },
+    { name: 'Rapport Prestations', href: '/materiel/rapport-prestations' },
     { name: dict.tabs.consommations, href: '/materiel/consommations' },
     { name: dict.tabs.rentabilite, href: '/materiel/rentabilite' },
     { name: dict.tabs.amortissements, href: '/materiel/amortissements' },

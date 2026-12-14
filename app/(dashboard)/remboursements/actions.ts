@@ -459,7 +459,7 @@ export async function getFacturesPourRemboursement() {
       raw_id: f.id,
       type_document: 'campagne' as const,
       tiers_type: 'membre' as const,
-      designation: `Facture Intrants & Crédits (${f.campagne?.nom || 'Campagne'})`,
+      designation: `Facture Intrants (${f.campagne?.nom || 'Campagne'})`,
       montant_total: montantTotal,
       montant_interet: montantInteret,
       montant_paye: parMode.total,

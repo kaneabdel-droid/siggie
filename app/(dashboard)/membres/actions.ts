@@ -19,7 +19,7 @@ export async function addMembre(formData: FormData) {
     .select('gie_id')
     .eq('id', user.id)
     .single()
-    
+
   if (!userData) throw new Error("Utilisateur introuvable")
 
   // Auto-génération séquentielle du code membre s'il n'est pas spécifié
@@ -145,7 +145,7 @@ export async function uploadJustificatifSolde(membreId: string, formData: FormDa
   let storageClient = supabase
   try {
     storageClient = createAdminClient() as any
-  } catch {}
+  } catch { }
 
   const { error: uploadError } = await storageClient.storage
     .from('justificatifs')
@@ -188,13 +188,21 @@ export async function getJustificatifsMembre(membreId: string) {
   let storageClient = supabase
   try {
     storageClient = createAdminClient() as any
-  } catch {}
+  } catch { }
 
-  const { data: files, error } = await storageClient.storage
-    .from('justificatifs')
-    .list(membreId, {
-      sortBy: { column: 'created_at', order: 'desc' },
-    })
+  let files: any[] | null = null
+  let error: any = null
+  try {
+    const res = await storageClient.storage
+      .from('justificatifs')
+      .list(membreId, {
+        sortBy: { column: 'created_at', order: 'desc' },
+      })
+    files = res?.data ?? null
+    error = res?.error ?? null
+  } catch (err) {
+    error = err
+  }
 
   if (error || !files || files.length === 0) {
     try {
@@ -214,7 +222,7 @@ export async function getJustificatifsMembre(membreId: string) {
           }]
         }
       }
-    } catch {}
+    } catch { }
     return { files: [] }
   }
 
@@ -244,7 +252,7 @@ export async function deleteJustificatifMembre(membreId: string, storageName: st
   let storageClient = supabase
   try {
     storageClient = createAdminClient() as any
-  } catch {}
+  } catch { }
 
   const storagePath = `${membreId}/${storageName}`
   await storageClient.storage.from('justificatifs').remove([storagePath])
@@ -257,7 +265,7 @@ export async function deleteJustificatifMembre(membreId: string, storageName: st
         justificatif_nom: null,
       })
       .eq('id', membreId)
-  } catch {}
+  } catch { }
 
   revalidatePath('/membres')
   revalidatePath('/bilans/releve-membre')

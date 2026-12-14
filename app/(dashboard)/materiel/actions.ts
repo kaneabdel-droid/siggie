@@ -135,7 +135,7 @@ export async function updateMateriel(
             .eq('id', c.id)
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   revalidatePath('/materiel')
@@ -468,7 +468,7 @@ export async function getRentabiliteMateriels() {
     .select('gie_id')
     .eq('id', user.id)
     .single()
-    
+
   if (!userData) throw new Error("Utilisateur introuvable")
 
   // Récupérer tout le matériel
@@ -477,17 +477,24 @@ export async function getRentabiliteMateriels() {
     .select('*')
     .eq('gie_id', userData.gie_id)
 
-  // Récupérer toutes les prestations
+  // Récupérer toutes les prestations (détaillées)
   const { data: prestations } = await supabase
     .from('materiel_prestations')
-    .select('materiel_id, montant_facture')
+    .select('id, materiel_id, campagne_id, type_prestation, unite, quantite_traitee, superficie, tarif_unitaire, montant_facture, date_prestation')
     .eq('gie_id', userData.gie_id)
 
-  // Récupérer toutes les consommations
+  // Récupérer toutes les consommations (détaillées)
   const { data: consommations } = await supabase
     .from('materiel_consommations')
-    .select('materiel_id, montant_total')
+    .select('id, materiel_id, campagne_id, type_consommation, quantite, montant_total, date_consommation')
     .eq('gie_id', userData.gie_id)
+
+  // Récupérer les campagnes
+  const { data: campagnes } = await supabase
+    .from('campagnes')
+    .select('id, nom, statut, date_debut, date_fin')
+    .eq('gie_id', userData.gie_id)
+    .order('created_at', { ascending: false })
 
   // Récupérer les crédits d'équipement validés du GIE
   const { data: credits } = await supabase
@@ -553,12 +560,12 @@ export async function getRentabiliteMateriels() {
 
     if (mat.valeur_acquisition && mat.duree_vie_economique && mat.date_acquisition) {
       amortissement_annuel = mat.valeur_acquisition / mat.duree_vie_economique
-      
+
       const dateAcq = new Date(mat.date_acquisition)
       const now = new Date()
       // Nombre d'années écoulées (approximatif)
       const annees_ecoulees = (now.getTime() - dateAcq.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
-      
+
       amortissement_cumule = Math.min(
         mat.valeur_acquisition, // Ne pas amortir plus que la valeur
         amortissement_annuel * Math.max(0, annees_ecoulees)
@@ -586,7 +593,12 @@ export async function getRentabiliteMateriels() {
     }
   })
 
-  return { rentabilite }
+  return {
+    rentabilite,
+    prestations: prestations || [],
+    consommations: consommations || [],
+    campagnes: campagnes || [],
+  }
 }
 
 export async function addConsommation(
@@ -611,7 +623,7 @@ export async function addConsommation(
     .select('gie_id')
     .eq('id', user.id)
     .single()
-    
+
   if (!userData) return { error: "Utilisateur introuvable" }
 
   const cleanRef = reference_piece?.trim() || null
@@ -782,13 +794,13 @@ export async function saveProduitMateriel(fd: FormData) {
 
   let error
   if (id) {
-    ;({ error } = await supabase.from('materiel_produits').update(valeurs).eq('id', id))
+    ; ({ error } = await supabase.from('materiel_produits').update(valeurs).eq('id', id))
   } else {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { error: "Non authentifié" }
     const { data: userData } = await supabase.from('utilisateurs').select('gie_id').eq('id', user.id).single()
     if (!userData) return { error: "Utilisateur introuvable" }
-    ;({ error } = await supabase.from('materiel_produits').insert({ gie_id: userData.gie_id, ...valeurs }))
+      ; ({ error } = await supabase.from('materiel_produits').insert({ gie_id: userData.gie_id, ...valeurs }))
   }
 
   if (error) return { error: error.code === '23505' ? t.product_exists : error.message }
@@ -829,12 +841,12 @@ export async function updateConsommation(
 
   let { error } = await supabase
     .from('materiel_consommations')
-    .update({ 
-      materiel_id, 
-      type_consommation, 
-      fournisseur: cleanFournisseur || null, 
-      quantite, 
-      montant_total, 
+    .update({
+      materiel_id,
+      type_consommation,
+      fournisseur: cleanFournisseur || null,
+      quantite,
+      montant_total,
       date_consommation,
       campagne_id: campagne_id || null,
       reference_piece: cleanRef,

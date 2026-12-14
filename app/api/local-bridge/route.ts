@@ -131,11 +131,19 @@ const STORE_MAPPINGS: { localStore: string; table: string; fields: Record<string
     table: 'transactions',
     fields: {
       type: 'type_transaction',
+      type_transaction: 'type_transaction',
       montant: 'montant',
       motif: 'motif',
       date: 'date_transaction',
+      date_transaction: 'date_transaction',
       compteId: 'compte_id',
-      compte: 'compte_id',
+      compte_id: 'compte_id',
+      campagneId: 'campagne_id',
+      campagne_id: 'campagne_id',
+      imputationId: 'imputation_id',
+      imputation_id: 'imputation_id',
+      typePiece: 'type_piece',
+      type_piece: 'type_piece',
     },
   },
   {
@@ -179,7 +187,45 @@ const STORE_MAPPINGS: { localStore: string; table: string; fields: Record<string
   {
     localStore: 'imputations',
     table: 'imputations',
-    fields: { code: 'code', libelle: 'libelle', type: 'type', categorie: 'categorie' },
+    fields: {
+      libelle: 'libelle',
+      compte: 'compte',
+      categorie: 'categorie',
+      nature: 'nature',
+      code: 'compte',
+      type: 'nature',
+    },
+  },
+  {
+    localStore: 'clients_externes',
+    table: 'clients_externes',
+    fields: { nom: 'nom', telephone: 'telephone', code_client: 'code_client', solde_initial: 'solde_initial' },
+  },
+  {
+    localStore: 'fournisseurs_externes',
+    table: 'fournisseurs_externes',
+    fields: { nom: 'nom', telephone: 'telephone', adresse: 'adresse', code_fournisseur: 'code_fournisseur', solde_initial: 'solde_initial' },
+  },
+  {
+    localStore: 'journal_od',
+    table: 'journal_od',
+    fields: {
+      date_operation: 'date_operation',
+      libelle: 'libelle',
+      montant: 'montant',
+      tiers_type: 'tiers_type',
+      tiers_id: 'tiers_id',
+      tiers_nom: 'tiers_nom',
+      campagne_id: 'campagne_id',
+      imputation_id: 'imputation_id',
+      reference_piece: 'reference_piece',
+      sens: 'sens',
+    },
+  },
+  {
+    localStore: 'paiements_clients',
+    table: 'paiements_clients',
+    fields: { client_id: 'client_id', montant: 'montant', date_paiement: 'date_paiement', motif: 'motif' },
   },
   {
     localStore: 'budget_previsions',
@@ -408,7 +454,7 @@ async function importLocalData(sb: any, user: any, incomingStores: Record<string
       for (const r of rows) {
         if (!r || typeof r !== 'object') continue
         try {
-          const payload = { ...r }
+          const payload = { ...r, gie_id: tenantId }
           const { error } = await sb.from(tbl).upsert(payload, { onConflict: 'id' })
           if (!error) c++
         } catch {}

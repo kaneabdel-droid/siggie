@@ -217,6 +217,7 @@ export default async function MembresPage({
                               membreId={membre.id}
                               membreNom={`${membre.prenom} ${membre.nom}`}
                               soldeInitial={membre.solde_initial}
+                              initialFilesCount={membre.justificatif_solde_initial ? 1 : 0}
                             />
                           </div>
                         </td>

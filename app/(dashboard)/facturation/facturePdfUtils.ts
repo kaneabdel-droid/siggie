@@ -161,21 +161,7 @@ export function buildFactureWhatsAppText({
     })
   }
 
-  // 2. Crédits de campagne
-  if (credits && credits.length > 0) {
-    credits.forEach((c: any) => {
-      if (targetSpecId) {
-        const sId = getCreditSpeculationId(c)
-        const sNom = getCreditSpeculationNom(c)
-        if (sId && sId !== targetSpecId) return
-        if (!sId && sNom && targetNom && sNom.toLowerCase() !== targetNom.toLowerCase()) return
-      }
-      const but = c.but_credit || 'Crédit de campagne'
-      const m = Number(c.montant_demande || c.montant_accorde || 0)
-      totalFournitures += m
-      itemsLines.push(`• Crédit ${but} : *${formatFactureAmount(m)}${unitStr}*`)
-    })
-  }
+  // 2. Crédits bancaires non affichés sur la facture membre
 
   // 3. Calculs financiers (Intérêts, Total Facturé, Acomptes, Restant à rembourser)
   let montantInteret = 0
@@ -250,7 +236,7 @@ export function buildFactureWhatsAppText({
 
   let detailsBlock = ''
   if (itemsLines.length > 0) {
-    detailsBlock = `━━━━━━━━━━━━━━━━━━━\n📦 *INTRANTS & CRÉDITS REÇUS*\n━━━━━━━━━━━━━━━━━━━\n${itemsLines.join('\n')}\n\n`
+    detailsBlock = `━━━━━━━━━━━━━━━━━━━\n📦 *INTRANTS REÇUS*\n━━━━━━━━━━━━━━━━━━━\n${itemsLines.join('\n')}\n\n`
   }
 
   let acomptesLine = ''
@@ -259,7 +245,7 @@ export function buildFactureWhatsAppText({
   }
 
   return (
-`${docTitle}
+    `${docTitle}
 🏛️ *${gieName.toUpperCase()}*
 ───────────────────
 👤 *Membre :* ${nomMembre}${codeMembre ? ` (${codeMembre})` : ''}
@@ -269,7 +255,7 @@ ${targetSpecId && targetNom ? `🌾 *Culture :* ${targetNom}${targetParcelle?.su
 ${detailsBlock}━━━━━━━━━━━━━━━━━━━
 📊 *DÉCOMPTE FINANCIER*
 ━━━━━━━━━━━━━━━━━━━
-• ${credits && credits.length > 0 ? 'Total Intrants & Crédits' : 'Total Intrants'} : ${formatFactureAmount(totalFournitures)}${unitStr}
+• Total Intrants : ${formatFactureAmount(totalFournitures)}${unitStr}
 ${montantInteret > 0 ? `• Intérêts de campagne : ${formatFactureAmount(montantInteret)}${unitStr}\n` : ''}• *TOTAL FACTURÉ :* ${formatFactureAmount(totalDu)}${unitStr}
 ${acomptesLine}───────────────────
 ${statutMsg}
@@ -403,10 +389,8 @@ export async function generateFacturePdf({
       })
     }
 
-    // Crédits accordés au membre
-    if (creditsRes?.data) {
-      credits = creditsRes.data.filter((c: any) => !c.membre_id || c.membre_id === membreId)
-    }
+    // Crédits bancaires non affichés sur la facture membre
+    credits = []
 
     if (rembRes?.data) {
       remboursementsList = rembRes.data
@@ -532,31 +516,11 @@ export async function generateFacturePdf({
     })
   }
 
-  if (credits && credits.length > 0) {
-    credits.forEach((c: any) => {
-      if (targetSpecId) {
-        const sId = getCreditSpeculationId(c)
-        const sNom = getCreditSpeculationNom(c)
-        if (sId && sId !== targetSpecId) return
-        if (!sId && sNom && targetNom && sNom.toLowerCase() !== targetNom.toLowerCase()) return
-      }
-      const but = c.but_credit || 'Crédit de campagne'
-      const m = Number(c.montant_demande || c.montant_accorde || 0)
-      totalFournitures += m
-      tableBody.push([
-        `Crédit : ${but}`,
-        '-',
-        '-',
-        formatFactureAmount(m),
-      ])
-    })
-  }
-
   if (tableBody.length === 0) {
     const fallbackTotal = targetSpecId ? Math.round(Number(facture.montant_total || 0) * ratio) : Number(facture.montant_total || 0)
     totalFournitures = fallbackTotal
     tableBody.push([
-      targetSpecId && targetNom ? `Fournitures & Crédits (${targetNom})` : 'Fournitures & Crédits de la campagne',
+      targetSpecId && targetNom ? `Intrants (${targetNom})` : 'Intrants de la campagne',
       '-',
       '-',
       formatFactureAmount(fallbackTotal),
@@ -721,7 +685,7 @@ export async function generateFacturePdf({
   doc.setFontSize(8.5)
   doc.setTextColor(80, 80, 80)
 
-  const labelFournitures = credits && credits.length > 0 ? 'Total Intrants & Crédits :' : 'Total Intrants :'
+  const labelFournitures = 'Total Intrants :'
   doc.text(labelFournitures, totalBoxX, ty)
   doc.text(`${formatFactureAmount(totalFournitures)}`, pageWidth - 14, ty, { align: 'right' })
   ty += 5.5
@@ -880,7 +844,7 @@ export function buildPrestationWhatsAppText({
   const releveLabel = isMembre ? 'Relevé Membre' : 'Relevé Client'
 
   return (
-`*FACTURE PRESTATION N° ${idCourt}*
+    `*FACTURE PRESTATION N° ${idCourt}*
 🏛️ *${gieName.toUpperCase()}*
 ───────────────────
 👤 *${isMembre ? 'Membre' : 'Client'} :* ${nomTiers}${codeMembre ? ` (${codeMembre})` : ''}
@@ -893,8 +857,6 @@ ${nomCampagne ? `🌱 *Campagne :* ${nomCampagne}\n` : ''}📅 *Date :* ${datePr
 ━━━━━━━━━━━━━━━━━━━
 • Travail réalisé : ${qte > 0 ? `${qte} ${uniteTravail}` : '-'}${detailsRecolte}
 • *MONTANT FACTURÉ :* ${formatFactureAmount(montantFacture)}${unitStr}
-───────────────────
-📌 *Imputation comptable :* Intégré directement au *${releveLabel}*
 ━━━━━━━━━━━━━━━━━━━
 Merci de votre confiance.
 _Message généré par SIGGIE_`
@@ -1066,24 +1028,10 @@ export async function generatePrestationPdf({
   doc.text('MONTANT FACTURÉ :', totalBoxX, finalY + 8)
   doc.text(`${formatFactureAmount(montantFacture)} ${unite.trim()}`, pageWidth - 14, finalY + 8, { align: 'right' })
 
-  // Imputation relevé
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9.5)
-  doc.setTextColor(0, 0, 0)
-  doc.text('Imputation comptable :', 14, finalY + 6)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(90, 90, 90)
-  doc.text(
-    `• Ce montant est imputé sur le ${isMembre ? 'Relevé Membre' : 'Relevé Client'} de ${nomTiers}.`,
-    14,
-    finalY + 12
-  )
-  doc.text(
-    `• Mode de facturation : ${prestation.mode_paiement === 'part_recolte' ? 'Part sur la récolte' : 'Forfait / Tarif à l\'unité'}.`,
-    14,
-    finalY + 17
-  )
+  doc.text(`• Mode de facturation : ${prestation.mode_paiement === 'part_recolte' ? 'Part sur la récolte' : 'Forfait / Tarif à l\'unité'}.`, 14, finalY + 8)
 
   // Signature Box
   doc.setDrawColor(200, 200, 200)
@@ -1155,7 +1103,7 @@ export function buildVenteStockWhatsAppText({
   const nbCont = vente.nb_contenance ? ` (${vente.nb_contenance} sacs)` : ''
 
   return (
-`*FACTURE VENTE DE STOCK N° ${idCourt}*
+    `*FACTURE VENTE DE STOCK N° ${idCourt}*
 🏛️ *${gieName.toUpperCase()}*
 ───────────────────
 👤 *${isMembre ? 'Membre' : 'Client'} :* ${nomTiers}${codeMembre ? ` (${codeMembre})` : ''}
@@ -1168,8 +1116,6 @@ ${nomCampagne ? `🌱 *Campagne :* ${nomCampagne}\n` : ''}📅 *Date :* ${dateVe
 • Quantité : ${quantite} ${uVente}${nbCont}
 • Prix unitaire : ${formatFactureAmount(prixUnitaire)}${unitStr} / ${uVente}
 • *MONTANT TOTAL FACTURÉ :* ${formatFactureAmount(montantTotal)}${unitStr}
-───────────────────
-📌 *Imputation comptable :* Intégré directement au *${releveLabel}*
 ━━━━━━━━━━━━━━━━━━━
 Merci de votre confiance.
 _Message généré par SIGGIE_`
@@ -1330,18 +1276,6 @@ export async function generateVenteStockPdf({
   doc.text('NET À PAYER :', totalBoxX, finalY + 8)
   doc.text(`${formatFactureAmount(montantTotal)} ${unite.trim()}`, pageWidth - 14, finalY + 8, { align: 'right' })
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9.5)
-  doc.setTextColor(0, 0, 0)
-  doc.text('Imputation comptable :', 14, finalY + 6)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.setTextColor(90, 90, 90)
-  doc.text(
-    `• Ce montant est imputé sur le ${isMembre ? 'Relevé Membre' : 'Relevé Client'} de ${nomTiers}.`,
-    14,
-    finalY + 12
-  )
 
   // Signature Box
   doc.setDrawColor(200, 200, 200)
