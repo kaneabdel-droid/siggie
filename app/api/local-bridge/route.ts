@@ -454,9 +454,26 @@ async function importLocalData(sb: any, user: any, incomingStores: Record<string
       for (const r of rows) {
         if (!r || typeof r !== 'object') continue
         try {
-          const payload = { ...r, gie_id: tenantId }
-          const { error } = await sb.from(tbl).upsert(payload, { onConflict: 'id' })
-          if (!error) c++
+          const payload: Record<string, any> = { ...r, gie_id: tenantId }
+          let attempt = 0
+          while (attempt < 6) {
+            const { error } = await sb.from(tbl).upsert(payload, { onConflict: 'id' })
+            if (!error) {
+              c++
+              break
+            }
+            const msg = String(error.message || '')
+            const colMatch =
+              msg.match(/Could not find the '([^']+)' column/i) ||
+              msg.match(/column "([^"]+)" of relation/i) ||
+              msg.match(/column [^.]+\.([a-zA-Z0-9_]+) does not exist/i)
+            if (colMatch && colMatch[1] && colMatch[1] in payload) {
+              delete payload[colMatch[1]]
+              attempt++
+              continue
+            }
+            break
+          }
         } catch {}
       }
       if (c > 0) importedCounts[tbl] = c
