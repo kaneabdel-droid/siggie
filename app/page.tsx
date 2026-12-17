@@ -409,7 +409,7 @@ export default async function LandingPage({
                 <Croissant className="w-10 h-10 text-amber-700 mb-4" />
                 <h3 className="text-2xl font-bold mb-2 text-amber-700">D-LICES</h3>
                 <p className="text-foreground-muted mb-6">
-                  Gestion complète de boulangerie &amp; pâtisserie : caisse POS, fournil &amp; recettes (rendement 50 kg), cérémonies, kiosques, tickets thermiques, Rapport Z &amp; synchro QR/Bluetooth.
+                  Gestion complète de boulangerie &amp; pâtisserie : caisse POS, fournil &amp; recettes (rendement 50 kg), cérémonies, kiosques, tickets thermiques, Rapport Z, comptabilité &amp; liasse fiscale multi-pays (SYSCOHADA, Maroc, Mauritanie, Gambie…) &amp; synchro QR/Bluetooth.
                 </p>
                 <div className="flex flex-col gap-2">
                   <a
