@@ -401,6 +401,29 @@ export default async function LandingPage({
                 </a>
               </div>
 
+              {/* Produit 10 : D-ASSONG */}
+              <div className="relative overflow-hidden rounded-2xl bg-teal-600/5 border border-teal-600/20 shadow-lg p-8 hover:shadow-teal-600/25 transition-shadow">
+                <div className="absolute top-0 right-0 bg-success text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
+                  Nouveau
+                </div>
+                <h3 className="text-2xl font-bold mb-2 text-teal-700">D-ASSONG</h3>
+                <p className="text-foreground-muted mb-6">
+                  Gestion complète des Associations &amp; ONG (installation locale multi-OS) : subventions, budgets, projets, demandes de fonds, trésorerie, états financiers SYCEBNL (Normal &amp; SMT), dons, formations, coaching et bénéficiaires. Licence annuelle 100 000 FCFA ou illimitée 500 000 FCFA.
+                </p>
+                <a
+                  href="https://d-assong.dembasolution.com/"
+                  className="text-foreground font-semibold hover:underline flex items-center gap-1 mb-2"
+                >
+                  Découvrir D-ASSONG <ArrowRight className="w-4 h-4" />
+                </a>
+                <a
+                  href="https://d-assong.dembasolution.com/tarifs"
+                  className="text-primary font-semibold hover:underline flex items-center gap-1"
+                >
+                  Voir nos offres <ArrowRight className="w-4 h-4" />
+                </a>
+              </div>
+
               {/* Produit 11 : D-LICES */}
               <div className="relative overflow-hidden rounded-2xl bg-amber-600/5 border border-amber-600/20 shadow-lg p-8 hover:shadow-amber-600/25 transition-shadow">
                 <div className="absolute top-0 right-0 bg-success text-white text-xs font-bold px-3 py-1 rounded-bl-lg">

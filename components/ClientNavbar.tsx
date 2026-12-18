@@ -86,6 +86,7 @@ export default function ClientNavbar({
                       <a href="https://scholar.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-SCHOLAR</a>
                       <a href="https://d-pharma.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-PHARMA</a>
                       <a href="https://d-ferme.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-FERME</a>
+                      <a href="https://d-assong.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-ASSONG</a>
                     </div>
                   </div>
                 )}
@@ -166,6 +167,7 @@ export default function ClientNavbar({
                         <a href="https://scholar.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-SCHOLAR</a>
                         <a href="https://d-pharma.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-PHARMA</a>
                         <a href="https://d-ferme.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-FERME</a>
+                      <a href="https://d-assong.dembasolution.com/tarifs" target="_blank" rel="noopener noreferrer" className="block px-4 py-2 text-sm text-foreground hover:bg-black/5">D-ASSONG</a>
                       </div>
                     </div>
                   )}

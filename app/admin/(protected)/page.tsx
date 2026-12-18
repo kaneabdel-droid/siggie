@@ -99,6 +99,14 @@ const produits = [
     statut: 'en_ligne' as const,
   },
   {
+    nom: 'D-ASSONG',
+    description: 'Gestion complète des Associations & ONG — subventions, budgets, projets, demandes de fonds, trésorerie, SYCEBNL (Normal & SMT), dons, formations et bénéficiaires. Licences locales 100 000 FCFA/an ou 500 000 FCFA illimitée.',
+    href: '/admin/d-assong',
+    externe: false,
+    icon: Handshake,
+    statut: 'en_ligne' as const,
+  },
+  {
     nom: 'PCAS',
     description: 'Commercialisation agricole — producteurs, clients, banques : offres, commandes supervisées, livraisons, factures.',
     // Connexion unique : /auth/sso ouvre une session PCAS sur le compte administrateur de même email.
