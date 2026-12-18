@@ -402,11 +402,11 @@ export default async function LandingPage({
               </div>
 
               {/* Produit 10 : D-ASSONG */}
-              <div className="relative overflow-hidden rounded-2xl bg-teal-600/5 border border-teal-600/20 shadow-lg p-8 hover:shadow-teal-600/25 transition-shadow">
-                <div className="absolute top-0 right-0 bg-success text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
+              <div className="relative overflow-hidden rounded-2xl bg-sky-500/5 border border-sky-500/25 shadow-lg p-8 hover:shadow-sky-500/25 transition-shadow">
+                <div className="absolute top-0 right-0 bg-sky-600 text-white text-xs font-bold px-3 py-1 rounded-bl-lg">
                   Nouveau
                 </div>
-                <h3 className="text-2xl font-bold mb-2 text-teal-700">D-ASSONG</h3>
+                <h3 className="text-2xl font-bold mb-2 text-sky-600">D-ASSONG</h3>
                 <p className="text-foreground-muted mb-6">
                   Gestion complète des Associations &amp; ONG (installation locale multi-OS) : subventions, budgets, projets, demandes de fonds, trésorerie, états financiers SYCEBNL (Normal &amp; SMT), dons, formations, coaching et bénéficiaires. Licence annuelle 100 000 FCFA ou illimitée 500 000 FCFA.
                 </p>
