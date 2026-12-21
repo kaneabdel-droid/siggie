@@ -28,7 +28,6 @@ function classifyConso(typeConso?: string | null) {
   if (t.includes('conducteur') || t.includes('chauffeur')) return 'conducteur'
   if (t.includes('superviseur') || t.includes('controleur')) return 'superviseur'
   if (t.includes('restauration') || t.includes('repas') || t.includes('nourriture')) return 'restauration'
-  if (t.includes('personnel') || t.includes('salaire') || t.includes('prime') || t.includes('main d\'oeuvre')) return 'autre_personnel'
   return 'autre_exploitation'
 }
 
@@ -89,23 +88,49 @@ export default function RapportPrestationsClient({
     const pList = matId === 'ALL' ? filteredPrestations : filteredPrestations.filter((p) => p.materiel_id === matId)
     const cList = matId === 'ALL' ? filteredConsommations : filteredConsommations.filter((c) => c.materiel_id === matId)
 
-    // 1. Superficie par type de prestation
+    // 1. Superficie / quantité par type de prestation et unité retenue
     const prestaMap = new Map<string, { type: string; superficieHa: number; autresQte: number; uniteAutre: string; montant: number; count: number }>()
     let totalSurfaceHa = 0
+    let totalAutresQte = 0
+    let totalPrestationsMontant = 0
+    const unitCounts = new Map<string, number>()
+
     for (const p of pList) {
       const type = String(p.type_prestation || 'Autre prestation').trim()
       const key = type.toLowerCase()
       const ha = getPrestationHa(p)
-      totalSurfaceHa += ha
-      const cur = prestaMap.get(key) || { type, superficieHa: 0, autresQte: 0, uniteAutre: p.unite || 'ha', montant: 0, count: 0 }
-      cur.superficieHa += ha
-      if (ha === 0 && p.quantite_traitee) {
-        cur.autresQte += Number(p.quantite_traitee || 0)
-        cur.uniteAutre = p.unite || 'u'
+      const qteAutre = ha === 0 ? Number(p.quantite_traitee || 0) : 0
+      const uLabel = p.unite === 'autre' ? (p.unite_autre || 'u') : (p.unite || 'ha')
+      if (ha > 0) {
+        totalSurfaceHa += ha
+        unitCounts.set('ha', (unitCounts.get('ha') || 0) + ha)
+      } else if (qteAutre > 0) {
+        totalAutresQte += qteAutre
+        unitCounts.set(uLabel, (unitCounts.get(uLabel) || 0) + qteAutre)
       }
-      cur.montant += Number(p.montant_facture || 0)
+      const mt = Number(p.montant_facture || 0)
+      totalPrestationsMontant += mt
+      const cur = prestaMap.get(key) || { type, superficieHa: 0, autresQte: 0, uniteAutre: uLabel, montant: 0, count: 0 }
+      cur.superficieHa += ha
+      if (ha === 0 && qteAutre > 0) {
+        cur.autresQte += qteAutre
+        cur.uniteAutre = uLabel
+      }
+      cur.montant += mt
       cur.count += 1
       prestaMap.set(key, cur)
+    }
+
+    let unitLabel = 'ha'
+    let totalUnits = totalSurfaceHa
+    if (totalSurfaceHa === 0 && totalAutresQte > 0) {
+      totalUnits = totalAutresQte
+      let bestU = 'u'
+      let bestV = -1
+      for (const [u, v] of unitCounts.entries()) {
+        if (v > bestV) { bestV = v; bestU = u }
+      }
+      unitLabel = bestU
     }
 
     // 2. Consommations carburant & huiles + charges personnel + autres exploitation
@@ -117,7 +142,6 @@ export default function RapportPrestationsClient({
     let conducteurMontant = 0
     let superviseurMontant = 0
     let restaurationMontant = 0
-    let autrePersonnelMontant = 0
 
     const autresExploitMap = new Map<string, { type: string; quantite: number; montant: number }>()
     let autresExploitTotal = 0
@@ -140,8 +164,6 @@ export default function RapportPrestationsClient({
         superviseurMontant += mt
       } else if (cat === 'restauration') {
         restaurationMontant += mt
-      } else if (cat === 'autre_personnel') {
-        autrePersonnelMontant += mt
       } else {
         const typeLabel = String(c.type_consommation || 'Autre charge').trim()
         const k = typeLabel.toLowerCase()
@@ -155,36 +177,44 @@ export default function RapportPrestationsClient({
 
     const totalCarburantHuilesQte = carburantQte + huileQte
     const totalCarburantHuilesMontant = carburantMontant + huileMontant
-    const totalPersonnel = conducteurMontant + superviseurMontant + restaurationMontant + autrePersonnelMontant
+    const totalPersonnel = conducteurMontant + superviseurMontant + restaurationMontant
     const totalChargesExploitation = totalCarburantHuilesMontant + totalPersonnel + autresExploitTotal
 
-    const perHa = (val: number) => (totalSurfaceHa > 0 ? val / totalSurfaceHa : 0)
+    const perUnit = (val: number) => (totalUnits > 0 ? val / totalUnits : 0)
+    const valeurMoyenneUnite = perUnit(totalPrestationsMontant)
+    const margeTotale = totalPrestationsMontant - totalChargesExploitation
+    const margeUnite = perUnit(margeTotale)
 
     return {
       matId,
       matNom,
-      prestationsParType: Array.from(prestaMap.values()).sort((a, b) => b.superficieHa - a.superficieHa),
+      unitLabel,
+      totalUnits,
+      prestationsParType: Array.from(prestaMap.values()).sort((a, b) => (b.superficieHa + b.autresQte) - (a.superficieHa + a.autresQte)),
       totalSurfaceHa,
-      carburant: { qte: carburantQte, qteParHa: perHa(carburantQte), montant: carburantMontant, coutParHa: perHa(carburantMontant) },
-      huile: { qte: huileQte, qteParHa: perHa(huileQte), montant: huileMontant, coutParHa: perHa(huileMontant) },
+      totalPrestationsMontant,
+      valeurMoyenneUnite,
+      margeTotale,
+      margeUnite,
+      carburant: { qte: carburantQte, qteParHa: perUnit(carburantQte), montant: carburantMontant, coutParHa: perUnit(carburantMontant) },
+      huile: { qte: huileQte, qteParHa: perUnit(huileQte), montant: huileMontant, coutParHa: perUnit(huileMontant) },
       totalCarburantHuiles: {
         qte: totalCarburantHuilesQte,
-        qteParHa: perHa(totalCarburantHuilesQte),
+        qteParHa: perUnit(totalCarburantHuilesQte),
         montant: totalCarburantHuilesMontant,
-        coutParHa: perHa(totalCarburantHuilesMontant),
+        coutParHa: perUnit(totalCarburantHuilesMontant),
       },
       personnel: {
-        conducteur: { montant: conducteurMontant, coutParHa: perHa(conducteurMontant) },
-        superviseur: { montant: superviseurMontant, coutParHa: perHa(superviseurMontant) },
-        restauration: { montant: restaurationMontant, coutParHa: perHa(restaurationMontant) },
-        autre: { montant: autrePersonnelMontant, coutParHa: perHa(autrePersonnelMontant) },
-        total: { montant: totalPersonnel, coutParHa: perHa(totalPersonnel) },
+        conducteur: { montant: conducteurMontant, coutParHa: perUnit(conducteurMontant) },
+        superviseur: { montant: superviseurMontant, coutParHa: perUnit(superviseurMontant) },
+        restauration: { montant: restaurationMontant, coutParHa: perUnit(restaurationMontant) },
+        total: { montant: totalPersonnel, coutParHa: perUnit(totalPersonnel) },
       },
       autresExploit: Array.from(autresExploitMap.values()),
-      autresExploitTotal: { montant: autresExploitTotal, coutParHa: perHa(autresExploitTotal) },
+      autresExploitTotal: { montant: autresExploitTotal, coutParHa: perUnit(autresExploitTotal) },
       totalChargesExploitation: {
         montant: totalChargesExploitation,
-        coutParHa: perHa(totalChargesExploitation),
+        coutParHa: perUnit(totalChargesExploitation),
       },
       hasActivity: pList.length > 0 || cList.length > 0,
     }
@@ -301,12 +331,18 @@ export default function RapportPrestationsClient({
                   <Tractor className="h-5 w-5 text-primary" />
                   <h4 className="text-base font-bold text-foreground">{rep.matNom}</h4>
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-md bg-primary/10 px-2.5 py-1 font-semibold text-primary border border-primary/20">
-                    Surface totale traitée : {fmtNum(rep.totalSurfaceHa)} ha
+                    Quantité traitée : {fmtNum(rep.totalUnits)} {rep.unitLabel}
+                  </span>
+                  <span className="rounded-md bg-success/10 px-2.5 py-1 font-semibold text-success border border-success/20">
+                    Prestations : {fmtMoney(rep.totalPrestationsMontant)} ({fmtMoney(rep.valeurMoyenneUnite)} / {rep.unitLabel})
                   </span>
                   <span className="rounded-md bg-danger/10 px-2.5 py-1 font-semibold text-danger border border-danger/20">
-                    Charges d&apos;exploitation : {fmtMoney(rep.totalChargesExploitation.montant)} ({fmtMoney(rep.totalChargesExploitation.coutParHa)} / ha)
+                    Charges : {fmtMoney(rep.totalChargesExploitation.montant)} ({fmtMoney(rep.totalChargesExploitation.coutParHa)} / {rep.unitLabel})
+                  </span>
+                  <span className={`rounded-md px-2.5 py-1 font-bold border ${rep.margeTotale >= 0 ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' : 'bg-danger/10 text-danger border-danger/20'}`}>
+                    Marge : {fmtMoney(rep.margeTotale)} ({fmtMoney(rep.margeUnite)} / {rep.unitLabel})
                   </span>
                 </div>
               </div>
@@ -319,13 +355,13 @@ export default function RapportPrestationsClient({
                       <Filter className="h-3.5 w-3.5 text-primary" />
                       Superficie par type de prestation
                     </span>
-                    <span className="text-xs font-bold text-primary">{fmtNum(rep.totalSurfaceHa)} ha</span>
+                    <span className="text-xs font-bold text-primary">{fmtNum(rep.totalUnits)} {rep.unitLabel}</span>
                   </div>
                   <table className="min-w-full divide-y divide-surface-border text-xs">
                     <thead className="bg-background/30">
                       <tr>
                         <th className="px-4 py-2 text-left font-medium text-foreground-muted">Type de prestation</th>
-                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Superficie (ha)</th>
+                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Quantité ({rep.unitLabel})</th>
                         <th className="px-4 py-2 text-right font-medium text-foreground-muted">Recettes</th>
                       </tr>
                     </thead>
@@ -344,10 +380,13 @@ export default function RapportPrestationsClient({
                         ))
                       )}
                       <tr className="bg-background/60 font-bold">
-                        <td className="px-4 py-2 text-foreground">Surface totale traitée</td>
-                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.totalSurfaceHa)} ha</td>
+                        <td className="px-4 py-2 text-foreground">Total &amp; Valeur moyenne / {rep.unitLabel}</td>
+                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.totalUnits)} {rep.unitLabel}</td>
                         <td className="px-4 py-2 text-right font-mono text-success">
-                          {fmtMoney(rep.prestationsParType.reduce((s, x) => s + x.montant, 0))}
+                          {fmtMoney(rep.totalPrestationsMontant)}
+                          <span className="block text-[10px] text-foreground-muted font-normal">
+                            Moy : {fmtMoney(rep.valeurMoyenneUnite)} / {rep.unitLabel}
+                          </span>
                         </td>
                       </tr>
                     </tbody>
@@ -367,7 +406,7 @@ export default function RapportPrestationsClient({
                       <tr>
                         <th className="px-4 py-2 text-left font-medium text-foreground-muted">Poste</th>
                         <th className="px-4 py-2 text-right font-medium text-foreground-muted">Qté totale</th>
-                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Qté / ha</th>
+                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Qté / {rep.unitLabel}</th>
                         <th className="px-4 py-2 text-right font-medium text-foreground-muted">Montant</th>
                       </tr>
                     </thead>
@@ -375,19 +414,19 @@ export default function RapportPrestationsClient({
                       <tr>
                         <td className="px-4 py-2 font-medium text-foreground">Carburant</td>
                         <td className="px-4 py-2 text-right font-mono">{fmtNum(rep.carburant.qte)} L</td>
-                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.carburant.qteParHa)} L/ha</td>
+                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.carburant.qteParHa)} L/{rep.unitLabel}</td>
                         <td className="px-4 py-2 text-right font-mono text-danger">{fmtMoney(rep.carburant.montant)}</td>
                       </tr>
                       <tr>
                         <td className="px-4 py-2 font-medium text-foreground">Huiles / Lubrifiants</td>
                         <td className="px-4 py-2 text-right font-mono">{fmtNum(rep.huile.qte)} L</td>
-                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.huile.qteParHa)} L/ha</td>
+                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.huile.qteParHa)} L/{rep.unitLabel}</td>
                         <td className="px-4 py-2 text-right font-mono text-danger">{fmtMoney(rep.huile.montant)}</td>
                       </tr>
                       <tr className="bg-background/60 font-bold">
                         <td className="px-4 py-2 text-foreground">Total Carburant & Huiles</td>
                         <td className="px-4 py-2 text-right font-mono">{fmtNum(rep.totalCarburantHuiles.qte)} L</td>
-                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.totalCarburantHuiles.qteParHa)} L/ha</td>
+                        <td className="px-4 py-2 text-right font-mono text-primary">{fmtNum(rep.totalCarburantHuiles.qteParHa)} L/{rep.unitLabel}</td>
                         <td className="px-4 py-2 text-right font-mono text-danger">{fmtMoney(rep.totalCarburantHuiles.montant)}</td>
                       </tr>
                     </tbody>
@@ -407,7 +446,7 @@ export default function RapportPrestationsClient({
                       <tr>
                         <th className="px-4 py-2 text-left font-medium text-foreground-muted">Poste</th>
                         <th className="px-4 py-2 text-right font-medium text-foreground-muted">Valeur totale</th>
-                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Coût / ha</th>
+                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Coût / {rep.unitLabel}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-border">
@@ -426,13 +465,6 @@ export default function RapportPrestationsClient({
                         <td className="px-4 py-2 text-right font-mono">{fmtMoney(rep.personnel.restauration.montant)}</td>
                         <td className="px-4 py-2 text-right font-mono text-primary">{fmtMoney(rep.personnel.restauration.coutParHa)}</td>
                       </tr>
-                      {rep.personnel.autre.montant > 0 && (
-                        <tr>
-                          <td className="px-4 py-2 font-medium text-foreground">Autres charges personnel</td>
-                          <td className="px-4 py-2 text-right font-mono">{fmtMoney(rep.personnel.autre.montant)}</td>
-                          <td className="px-4 py-2 text-right font-mono text-primary">{fmtMoney(rep.personnel.autre.coutParHa)}</td>
-                        </tr>
-                      )}
                       <tr className="bg-background/60 font-bold">
                         <td className="px-4 py-2 text-foreground">Total charges de personnel</td>
                         <td className="px-4 py-2 text-right font-mono text-danger">{fmtMoney(rep.personnel.total.montant)}</td>
@@ -455,7 +487,7 @@ export default function RapportPrestationsClient({
                       <tr>
                         <th className="px-4 py-2 text-left font-medium text-foreground-muted">Catégorie de charge</th>
                         <th className="px-4 py-2 text-right font-medium text-foreground-muted">Valeur totale</th>
-                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Valeur / ha</th>
+                        <th className="px-4 py-2 text-right font-medium text-foreground-muted">Valeur / {rep.unitLabel}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-border">
@@ -474,14 +506,24 @@ export default function RapportPrestationsClient({
                           <td className="px-4 py-2 font-medium text-foreground">{a.type}</td>
                           <td className="px-4 py-2 text-right font-mono">{fmtMoney(a.montant)}</td>
                           <td className="px-4 py-2 text-right font-mono text-primary">
-                            {fmtMoney(rep.totalSurfaceHa > 0 ? a.montant / rep.totalSurfaceHa : 0)}
+                            {fmtMoney(rep.totalUnits > 0 ? a.montant / rep.totalUnits : 0)}
                           </td>
                         </tr>
                       ))}
                       <tr className="bg-danger/10 font-bold">
                         <td className="px-4 py-2.5 text-foreground">TOTAL CHARGES D&apos;EXPLOITATION</td>
                         <td className="px-4 py-2.5 text-right font-mono text-danger">{fmtMoney(rep.totalChargesExploitation.montant)}</td>
-                        <td className="px-4 py-2.5 text-right font-mono text-danger">{fmtMoney(rep.totalChargesExploitation.coutParHa)} / ha</td>
+                        <td className="px-4 py-2.5 text-right font-mono text-danger">{fmtMoney(rep.totalChargesExploitation.coutParHa)} / {rep.unitLabel}</td>
+                      </tr>
+                      <tr className="bg-success/10 font-bold">
+                        <td className="px-4 py-2.5 text-foreground">TOTAL PRESTATIONS (VALEUR MOY.)</td>
+                        <td className="px-4 py-2.5 text-right font-mono text-success">{fmtMoney(rep.totalPrestationsMontant)}</td>
+                        <td className="px-4 py-2.5 text-right font-mono text-success">{fmtMoney(rep.valeurMoyenneUnite)} / {rep.unitLabel}</td>
+                      </tr>
+                      <tr className={`font-bold ${rep.margeTotale >= 0 ? 'bg-emerald-500/15' : 'bg-danger/15'}`}>
+                        <td className="px-4 py-2.5 text-foreground">MARGE (PRESTATIONS - CHARGES)</td>
+                        <td className={`px-4 py-2.5 text-right font-mono ${rep.margeTotale >= 0 ? 'text-emerald-600' : 'text-danger'}`}>{fmtMoney(rep.margeTotale)}</td>
+                        <td className={`px-4 py-2.5 text-right font-mono ${rep.margeTotale >= 0 ? 'text-emerald-600' : 'text-danger'}`}>{fmtMoney(rep.margeUnite)} / {rep.unitLabel}</td>
                       </tr>
                     </tbody>
                   </table>

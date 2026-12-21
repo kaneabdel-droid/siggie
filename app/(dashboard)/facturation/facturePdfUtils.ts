@@ -827,35 +827,53 @@ export function buildPrestationWhatsAppText({
     ? new Date(prestation.date_prestation).toLocaleDateString('fr-FR')
     : new Date().toLocaleDateString('fr-FR')
 
-  const qte = Number(prestation.quantite_traitee || prestation.superficie || 0)
-  const uniteTravail = prestation.unite === 'autre' ? (prestation.unite_autre || 'unité') : (prestation.unite || 'ha')
-  const montantFacture = Number(prestation.montant_facture || 0)
+  const itemsList: any[] = Array.isArray(prestation.prestations) && prestation.prestations.length > 0
+    ? prestation.prestations
+    : [prestation]
+  const montantFacture = itemsList.reduce((s, it) => s + Number(it.montant_facture || 0), 0)
   const unitStr = unite ? ` ${unite.trim()}` : ' FCFA'
 
-  let detailsRecolte = ''
-  if (prestation.quantite_obtenue != null) {
-    const prodNom = prestation.produit?.nom ? ` (${prestation.produit.nom})` : ''
-    detailsRecolte += `\n• Quantité obtenue : ${prestation.quantite_obtenue} ${prestation.unite_obtenue || ''}${prodNom}`
-    if (prestation.mode_paiement === 'part_recolte' && prestation.part_quantite != null) {
-      detailsRecolte += `\n• Part GIE (${prestation.taux_part || 0}%) : ${prestation.part_quantite} ${prestation.unite_obtenue || ''}`
+  let detailsLines = ''
+  if (itemsList.length > 1) {
+    detailsLines = itemsList
+      .map((it) => {
+        const itDate = it.date_prestation ? new Date(it.date_prestation).toLocaleDateString('fr-FR') : ''
+        const itQte = Number(it.quantite_traitee || it.superficie || 0)
+        const itUnite = it.unite === 'autre' ? (it.unite_autre || 'u') : (it.unite || 'ha')
+        const itMt = Number(it.montant_facture || 0)
+        const itPu = it.mode_paiement === 'part_recolte'
+          ? Number(it.prix_unitaire_part || 0)
+          : Number(it.tarif_unitaire || (itQte > 0 ? itMt / itQte : itMt))
+        return `• ${itDate ? `${itDate} - ` : ''}${it.type_prestation || 'Prestation'} : ${itQte > 0 ? `${itQte} ${itUnite}` : '1'} × ${formatFactureAmount(itPu)} = ${formatFactureAmount(itMt)}${unitStr}`
+      })
+      .join('\n')
+  } else {
+    const qte = Number(prestation.quantite_traitee || prestation.superficie || 0)
+    const uniteTravail = prestation.unite === 'autre' ? (prestation.unite_autre || 'unité') : (prestation.unite || 'ha')
+    let detailsRecolte = ''
+    if (prestation.quantite_obtenue != null) {
+      const prodNom = prestation.produit?.nom ? ` (${prestation.produit.nom})` : ''
+      detailsRecolte += `\n• Quantité obtenue : ${prestation.quantite_obtenue} ${prestation.unite_obtenue || ''}${prodNom}`
+      if (prestation.mode_paiement === 'part_recolte' && prestation.part_quantite != null) {
+        detailsRecolte += `\n• Part GIE (${prestation.taux_part || 0}%) : ${prestation.part_quantite} ${prestation.unite_obtenue || ''}`
+      }
     }
+    detailsLines = `• Travail réalisé : ${qte > 0 ? `${qte} ${uniteTravail}` : '-'}${detailsRecolte}`
   }
-
-  const releveLabel = isMembre ? 'Relevé Membre' : 'Relevé Client'
 
   return (
     `*FACTURE PRESTATION N° ${idCourt}*
 🏛️ *${gieName.toUpperCase()}*
 ───────────────────
 👤 *${isMembre ? 'Membre' : 'Client'} :* ${nomTiers}${codeMembre ? ` (${codeMembre})` : ''}
-🚜 *Prestation :* ${typePrestation}
+🚜 *Prestation :* ${itemsList.length > 1 ? `Prestations ${nomMateriel} (${itemsList.length})` : typePrestation}
 ⚙️ *Équipement :* ${nomMateriel}
 ${nomCampagne ? `🌱 *Campagne :* ${nomCampagne}\n` : ''}📅 *Date :* ${datePrestation}
 
 ━━━━━━━━━━━━━━━━━━━
 📊 *DÉTAIL DE LA PRESTATION*
 ━━━━━━━━━━━━━━━━━━━
-• Travail réalisé : ${qte > 0 ? `${qte} ${uniteTravail}` : '-'}${detailsRecolte}
+${detailsLines}
 • *MONTANT FACTURÉ :* ${formatFactureAmount(montantFacture)}${unitStr}
 ━━━━━━━━━━━━━━━━━━━
 Merci de votre confiance.
@@ -900,13 +918,10 @@ export async function generatePrestationPdf({
   const nomCampagne = prestation.campagne?.nom || 'Hors campagne'
   const nomMateriel = prestation.materiel?.nom || 'Équipement du GIE'
   const typePrestation = prestation.type_prestation || 'Prestation matériel'
-  const qte = Number(prestation.quantite_traitee || prestation.superficie || 0)
-  const uniteTravail = prestation.unite === 'autre' ? (prestation.unite_autre || 'unité') : (prestation.unite || 'ha')
-  const montantFacture = Number(prestation.montant_facture || 0)
-  const tarifUnitaire =
-    prestation.mode_paiement === 'part_recolte'
-      ? Number(prestation.prix_unitaire_part || 0)
-      : Number(prestation.tarif_unitaire || (qte > 0 ? montantFacture / qte : montantFacture))
+  const itemsList: any[] = Array.isArray(prestation.prestations) && prestation.prestations.length > 0
+    ? prestation.prestations
+    : [prestation]
+  const montantFacture = itemsList.reduce((s, it) => s + Number(it.montant_facture || 0), 0)
 
   // Header
   doc.setFont('helvetica', 'bold')
@@ -968,27 +983,37 @@ export async function generatePrestationPdf({
     doc.text(`Tél : ${telephone}`, pageWidth - 85, 65)
   }
 
-  const designationLines = [`${typePrestation} — ${nomMateriel}`]
-  if (prestation.produit?.nom) {
-    designationLines.push(`Culture / Produit : ${prestation.produit.nom}${prestation.variete ? ` (${prestation.variete})` : ''}`)
-  }
-  if (prestation.quantite_obtenue != null) {
-    designationLines.push(`Récolte obtenue : ${prestation.quantite_obtenue} ${prestation.unite_obtenue || ''}`)
-  }
-  if (prestation.mode_paiement === 'part_recolte' && prestation.part_quantite != null) {
-    designationLines.push(
-      `Règlement en part de récolte (${prestation.taux_part || 0}%) : ${prestation.part_quantite} ${prestation.unite_obtenue || ''}`
-    )
-  }
+  const tableBody = itemsList.map((it) => {
+    const itQte = Number(it.quantite_traitee || it.superficie || 0)
+    const itUnite = it.unite === 'autre' ? (it.unite_autre || 'unité') : (it.unite || 'ha')
+    const itMontant = Number(it.montant_facture || 0)
+    const itTarif =
+      it.mode_paiement === 'part_recolte'
+        ? Number(it.prix_unitaire_part || 0)
+        : Number(it.tarif_unitaire || (itQte > 0 ? itMontant / itQte : itMontant))
+    const itDate = it.date_prestation ? new Date(it.date_prestation).toLocaleDateString('fr-FR') : ''
+    const itType = it.type_prestation || typePrestation
 
-  const tableBody = [
-    [
-      designationLines.join('\n'),
-      qte > 0 ? `${qte} ${uniteTravail}` : '1',
-      tarifUnitaire > 0 ? formatFactureAmount(tarifUnitaire) : '-',
-      formatFactureAmount(montantFacture),
-    ],
-  ]
+    const dLines = [`${itType}${itemsList.length > 1 && itDate ? ` (${itDate})` : ` — ${nomMateriel}`}`]
+    if (it.produit?.nom) {
+      dLines.push(`Culture / Produit : ${it.produit.nom}${it.variete ? ` (${it.variete})` : ''}`)
+    }
+    if (it.quantite_obtenue != null) {
+      dLines.push(`Récolte obtenue : ${it.quantite_obtenue} ${it.unite_obtenue || ''}`)
+    }
+    if (it.mode_paiement === 'part_recolte' && it.part_quantite != null) {
+      dLines.push(
+        `Règlement en part de récolte (${it.taux_part || 0}%) : ${it.part_quantite} ${it.unite_obtenue || ''}`
+      )
+    }
+
+    return [
+      dLines.join('\n'),
+      itQte > 0 ? `${itQte} ${itUnite}` : '1',
+      itTarif > 0 ? formatFactureAmount(itTarif) : '-',
+      formatFactureAmount(itMontant),
+    ]
+  })
 
   autoTable(doc, {
     startY: 75,
@@ -1224,9 +1249,14 @@ export async function generateVenteStockPdf({
     doc.text(`Tél : ${telephone}`, pageWidth - 85, 64.5)
   }
 
+  const cleanVenteMotif = String(vente.motif || '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/^Motif\s*\/\s*R[ée]f[ée]rence\s*:\s*/i, '')
+    .trim()
+
   const designation = [
     `Vente de stock : ${produit}`,
-    vente.motif ? `Motif / Référence : ${vente.motif}` : null,
+    cleanVenteMotif ? `Motif / Référence : ${cleanVenteMotif}` : null,
   ]
     .filter(Boolean)
     .join('\n')

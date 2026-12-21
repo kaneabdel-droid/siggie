@@ -4,9 +4,8 @@ import { useState, useMemo } from 'react'
 import { Search, Truck, Phone, MapPin, FileSpreadsheet, Eye, Pencil, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FournisseurSummary, renameFournisseur } from '@/app/(dashboard)/bilans/releve-fournisseur/actions'
+import { FournisseurSummary, renameFournisseur, updateFournisseurSoldeInitial } from '@/app/(dashboard)/bilans/releve-fournisseur/actions'
 import AddFournisseurModal from '@/app/(dashboard)/bilans/releve-fournisseur/AddFournisseurModal'
-import EditSoldeInitialFournisseurModal from '@/app/(dashboard)/bilans/releve-fournisseur/EditSoldeInitialFournisseurModal'
 import { useUnite } from '@/components/DeviseProvider'
 
 export default function FournisseursListClient({
@@ -26,6 +25,7 @@ export default function FournisseursListClient({
   const [editNom, setEditNom] = useState('')
   const [editTel, setEditTel] = useState('')
   const [editAdresse, setEditAdresse] = useState('')
+  const [editSoldeInitial, setEditSoldeInitial] = useState('0')
   const [savingRename, setSavingRename] = useState(false)
   const [renameError, setRenameError] = useState('')
 
@@ -34,6 +34,7 @@ export default function FournisseursListClient({
     setEditNom(f.nom)
     setEditTel(f.telephone || '')
     setEditAdresse(f.adresse || '')
+    setEditSoldeInitial(String(Number((f as any).solde_initial || 0)))
     setRenameError('')
   }
 
@@ -49,9 +50,16 @@ export default function FournisseursListClient({
       editTel,
       editAdresse
     )
-    setSavingRename(false)
     if ((res as any)?.error) {
+      setSavingRename(false)
       setRenameError((res as any).error)
+      return
+    }
+    const newSolde = Number(editSoldeInitial || 0)
+    const soldeRes = await updateFournisseurSoldeInitial(editingFournisseur.id, newSolde)
+    setSavingRename(false)
+    if ((soldeRes as any)?.error) {
+      setRenameError((soldeRes as any).error)
       return
     }
     const updatedNom = (res as any).nom || editNom.trim()
@@ -59,7 +67,13 @@ export default function FournisseursListClient({
       prev
         .map((f) =>
           f.id === editingFournisseur.id
-            ? { ...f, nom: updatedNom, telephone: editTel.trim() || null, adresse: editAdresse.trim() || null }
+            ? {
+              ...f,
+              nom: updatedNom,
+              telephone: editTel.trim() || null,
+              adresse: editAdresse.trim() || null,
+              solde_initial: newSolde,
+            }
             : f
         )
         .sort((a, b) => a.nom.localeCompare(b.nom))
@@ -262,8 +276,8 @@ export default function FournisseursListClient({
                               (f.solde_actuel || 0) > 0
                                 ? 'text-danger'
                                 : (f.solde_actuel || 0) < 0
-                                ? 'text-primary'
-                                : 'text-success'
+                                  ? 'text-primary'
+                                  : 'text-success'
                             }
                           >
                             {numFormat(f.solde_actuel || 0)} {unite}
@@ -274,23 +288,19 @@ export default function FournisseursListClient({
                             <button
                               type="button"
                               onClick={() => handleOpenRename(f)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-surface hover:bg-background text-foreground border border-surface-border shadow-2xs transition-colors"
-                              title="Renommer ce fournisseur"
+                              className="inline-flex items-center justify-center p-1.5 rounded-md bg-surface hover:bg-background text-foreground border border-surface-border shadow-2xs transition-colors"
+                              title="Modifier ce fournisseur"
+                              aria-label="Modifier ce fournisseur"
                             >
-                              <Pencil className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Renommer</span>
+                              <Pencil className="w-4 h-4 text-amber-600" />
                             </button>
-                            <EditSoldeInitialFournisseurModal
-                              fournisseur={f}
-                              onSuccess={() => window.location.reload()}
-                              dict={dict}
-                            />
                             <Link
                               href={`/tiers-od/releve-fournisseur?fournisseurId=${encodeURIComponent(f.id)}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-surface hover:bg-background text-foreground border border-surface-border shadow-2xs transition-colors"
+                              className="inline-flex items-center justify-center p-1.5 rounded-md bg-surface hover:bg-background text-foreground border border-surface-border shadow-2xs transition-colors"
+                              title="Voir le relevé"
+                              aria-label="Voir le relevé"
                             >
-                              <Eye className="w-3.5 h-3.5 text-amber-500" />
-                              <span>Relevé</span>
+                              <Eye className="w-4 h-4 text-amber-500" />
                             </Link>
                           </div>
                         </td>
@@ -313,7 +323,7 @@ export default function FournisseursListClient({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setEditingFournisseur(null)}>
           <div className="w-full max-w-md rounded-xl border border-surface-border bg-surface p-5 shadow-xl space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-surface-border pb-3">
-              <h3 className="text-base font-semibold text-foreground">Renommer le compte fournisseur</h3>
+              <h3 className="text-base font-semibold text-foreground">Modifier le compte fournisseur</h3>
               <button type="button" onClick={() => setEditingFournisseur(null)} className="text-foreground-muted hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
@@ -345,6 +355,16 @@ export default function FournisseursListClient({
                   type="text"
                   value={editAdresse}
                   onChange={(e) => setEditAdresse(e.target.value)}
+                  className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-foreground mb-1">Solde initial reporté</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={editSoldeInitial}
+                  onChange={(e) => setEditSoldeInitial(e.target.value)}
                   className="w-full rounded-md border border-surface-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
                 />
               </div>

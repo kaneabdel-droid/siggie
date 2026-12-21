@@ -134,8 +134,12 @@ export default function JournalClient({
           return {
             id: a.id,
             isPendingLocal: true,
+            pendingAction: a,
             compte_id: p.compte_id || null,
             compte_nom: cObj?.nom || 'Compte',
+            type_transaction: p.type_transaction || 'sortie',
+            montant: Number(p.montant || 0),
+            date_transaction: p.date_transaction || new Date(a.createdAt).toISOString().slice(0, 10),
             date_effective: p.date_transaction || new Date(a.createdAt).toISOString().slice(0, 10),
             created_at: new Date(a.createdAt).toISOString(),
             motif_affiche: p.motif || 'Opération locale',
@@ -146,6 +150,7 @@ export default function JournalClient({
             campagne_id: p.campagne_id || null,
             materiel_id: p.materiel_id || null,
             materiel_nom: p.materiel_nom || null,
+            tiers_nom: p.tiers_nom || null,
             tiers_affiche: p.tiers_nom || '-',
             entree,
             sortie,
@@ -567,8 +572,8 @@ export default function JournalClient({
                   key={m.nom}
                   onClick={() => setSelectedMaterielFilter(isFiltered ? 'all' : m.nom)}
                   className={`text-left p-3 rounded-lg border transition-all ${isFiltered
-                      ? 'border-primary bg-primary/10 shadow-xs ring-1 ring-primary'
-                      : 'border-surface-border bg-background/50 hover:bg-background'
+                    ? 'border-primary bg-primary/10 shadow-xs ring-1 ring-primary'
+                    : 'border-surface-border bg-background/50 hover:bg-background'
                     }`}
                 >
                   <div className="flex items-center justify-between text-xs font-bold text-foreground">
@@ -783,22 +788,18 @@ export default function JournalClient({
                     </td>
 
                     <td className="relative whitespace-nowrap px-6 py-4 text-right text-xs font-medium print:hidden">
-                      {ligne.isPendingLocal ? (
-                        <span className="text-[11px] text-amber-600 dark:text-amber-400 italic">En attente sync</span>
-                      ) : (
-                        <TransactionRowActions
-                          transaction={ligne}
-                          comptes={comptes}
-                          imputations={imputations}
-                          campagnes={campagnes}
-                          clients={clients}
-                          membres={membres}
-                          materiels={materiels}
-                          isCaisseMateriel={isCaisseMateriel}
-                          onSuccess={fetchJournal}
-                          dict={dict}
-                        />
-                      )}
+                      <TransactionRowActions
+                        transaction={ligne}
+                        comptes={comptes}
+                        imputations={imputations}
+                        campagnes={campagnes}
+                        clients={clients}
+                        membres={membres}
+                        materiels={materiels}
+                        isCaisseMateriel={isCaisseMateriel}
+                        onSuccess={fetchJournal}
+                        dict={dict}
+                      />
                     </td>
                   </tr>
                 )

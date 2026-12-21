@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Search, X, RotateCcw, Trash2 } from 'lucide-react'
+import { Search, X, RotateCcw, Trash2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { getReleveClient, deletePaiementClient, deleteVenteClient } from './actions'
 import AddClientModal from './AddClientModal'
@@ -119,6 +119,41 @@ export default function ReleveClientClient({
     }
   }
 
+  const currentIndex = useMemo(
+    () => clients.findIndex((c) => c.id === selectedClient),
+    [clients, selectedClient]
+  )
+  const hasPrev = currentIndex > 0
+  const hasNext = currentIndex >= 0 && currentIndex < clients.length - 1
+
+  const handlePrevClient = useCallback(() => {
+    if (hasPrev) {
+      setSelectedClient(clients[currentIndex - 1].id)
+    }
+  }, [hasPrev, clients, currentIndex])
+
+  const handleNextClient = useCallback(() => {
+    if (hasNext) {
+      setSelectedClient(clients[currentIndex + 1].id)
+    }
+  }, [hasNext, clients, currentIndex])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return
+      }
+      if (e.key === 'ArrowLeft') {
+        handlePrevClient()
+      } else if (e.key === 'ArrowRight') {
+        handleNextClient()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [handlePrevClient, handleNextClient])
+
   const currentClientObj = useMemo(() => {
     return clientDetails || clients.find((c) => c.id === selectedClient) || { id: selectedClient, nom: '' }
   }, [clientDetails, clients, selectedClient])
@@ -155,19 +190,48 @@ export default function ReleveClientClient({
       </div>
 
       <div className="sm:flex sm:items-end sm:justify-between gap-4">
-        <div className="max-w-sm w-full">
-          <label htmlFor="client" className="block text-sm font-medium text-foreground mb-1">{t.select_client || "Sélectionner un client"}</label>
-          <select
-            id="client"
-            value={selectedClient}
-            onChange={(e) => setSelectedClient(e.target.value)}
-            className="block w-full rounded-md border border-surface-border bg-background px-3 py-2 text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm"
-          >
-            {clients.length === 0 && <option value="">{t.no_clients || "Aucun client"}</option>}
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>{c.nom} {c.code_client ? `(${c.code_client})` : ''}</option>
-            ))}
-          </select>
+        <div className="max-w-md w-full">
+          <div className="flex items-center justify-between mb-1">
+            <label htmlFor="client" className="block text-sm font-medium text-foreground">{t.select_client || "Sélectionner un client"}</label>
+            {clients.length > 1 && currentIndex >= 0 && (
+              <span className="text-xs font-mono font-semibold text-foreground-muted">
+                {currentIndex + 1} / {clients.length}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePrevClient}
+              disabled={!hasPrev}
+              className="p-2 rounded-md border border-surface-border bg-surface hover:bg-background text-foreground disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 shadow-2xs"
+              title={hasPrev ? `Client précédent : ${clients[currentIndex - 1].nom}` : 'Premier client'}
+              aria-label="Client précédent"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <select
+              id="client"
+              value={selectedClient}
+              onChange={(e) => setSelectedClient(e.target.value)}
+              className="block flex-1 rounded-md border border-surface-border bg-background px-3 py-2 text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm truncate"
+            >
+              {clients.length === 0 && <option value="">{t.no_clients || "Aucun client"}</option>}
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>{c.nom} {c.code_client ? `(${c.code_client})` : ''}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleNextClient}
+              disabled={!hasNext}
+              className="p-2 rounded-md border border-surface-border bg-surface hover:bg-background text-foreground disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 shadow-2xs"
+              title={hasNext ? `Client suivant : ${clients[currentIndex + 1].nom}` : 'Dernier client'}
+              aria-label="Client suivant"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 sm:mt-0 flex flex-wrap gap-2">
@@ -306,8 +370,8 @@ export default function ReleveClientClient({
                     m.type === 'prestation' && m.raw
                       ? { ...m.raw, type_document: 'prestation' as const, tiers_type: 'client' }
                       : m.type === 'vente' && m.raw && !isSoldeInit
-                      ? { ...m.raw, type_document: 'vente_stock' as const, tiers_type: 'client', montant_total: m.montant }
-                      : null
+                        ? { ...m.raw, type_document: 'vente_stock' as const, tiers_type: 'client', montant_total: m.montant }
+                        : null
 
                   return (
                     <tr key={m.id || idx} className="hover:bg-surface-hover transition-colors">
@@ -316,22 +380,21 @@ export default function ReleveClientClient({
                       </td>
                       <td className="px-6 py-4 text-sm">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                            isSoldeInit
+                          <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset ${isSoldeInit
                               ? 'bg-purple-500/10 text-purple-600 ring-purple-500/20'
                               : m.type === 'vente'
-                              ? 'bg-danger/10 text-danger ring-danger/20'
-                              : m.type === 'prestation'
-                              ? 'bg-secondary/15 text-secondary ring-secondary/20'
-                              : 'bg-success/10 text-success ring-success/20'
-                          }`}>
+                                ? 'bg-danger/10 text-danger ring-danger/20'
+                                : m.type === 'prestation'
+                                  ? 'bg-secondary/15 text-secondary ring-secondary/20'
+                                  : 'bg-success/10 text-success ring-success/20'
+                            }`}>
                             {isSoldeInit
                               ? 'Report Initial'
                               : m.type === 'vente'
-                              ? (t.type_sale || 'Vente')
-                              : m.type === 'prestation'
-                              ? 'Prestation Matériel'
-                              : (t.type_payment || 'Paiement')}
+                                ? (t.type_sale || 'Vente')
+                                : m.type === 'prestation'
+                                  ? 'Prestation Matériel'
+                                  : (t.type_payment || 'Paiement')}
                           </span>
                           {m.designation && (
                             <span className="text-xs text-foreground font-medium">{m.designation}</span>
@@ -409,6 +472,34 @@ export default function ReleveClientClient({
               </tbody>
             </table>
           </div>
+
+          {clients.length > 1 && (
+            <div className="flex items-center justify-between pt-2 print:hidden">
+              <button
+                type="button"
+                onClick={handlePrevClient}
+                disabled={!hasPrev}
+                className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-background disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Client précédent</span>
+                <span className="sm:hidden">Précédent</span>
+              </button>
+              <span className="text-xs font-mono text-foreground-muted">
+                {currentIndex + 1} / {clients.length}
+              </span>
+              <button
+                type="button"
+                onClick={handleNextClient}
+                disabled={!hasNext}
+                className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground hover:bg-background disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                <span className="hidden sm:inline">Client suivant</span>
+                <span className="sm:hidden">Suivant</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -104,7 +104,7 @@ export async function getFournisseurs(): Promise<{ fournisseurs?: FournisseurSum
   } catch (_) { }
 
   // 2. Découvrir dynamiquement tous les fournisseurs mentionnés dans les achats, consommations et règlements
-  const [achatsRes, consommationsRes, materielsRes, transactionsRes] = await Promise.all([
+  const [achatsRes, consommationsRes, materielsRes, transactionsRes, journalOdRes] = await Promise.all([
     supabase
       .from('achats_intrants')
       .select('fournisseur, montant_total')
@@ -119,7 +119,11 @@ export async function getFournisseurs(): Promise<{ fournisseurs?: FournisseurSum
       .eq('gie_id', userData.gie_id),
     supabase
       .from('transactions')
-      .select('id, motif, montant, type_transaction, type_piece')
+      .select('id, motif, montant, type_transaction, type_piece, date_transaction')
+      .eq('gie_id', userData.gie_id),
+    supabase
+      .from('journal_od')
+      .select('id, tiers, montant, type_operation, date_operation, libelle, compte_id')
       .eq('gie_id', userData.gie_id),
   ])
 
@@ -235,6 +239,34 @@ export async function getFournisseurs(): Promise<{ fournisseurs?: FournisseurSum
           if (tx.type_transaction === 'sortie') {
             item.total_regle += Number(tx.montant || 0)
           }
+        }
+        break
+      }
+    }
+  }
+
+  // Agréger les écritures directes du journal_od (notamment en mode local sans compte de trésorerie)
+  const txOdList = (transactionsRes.data || []).filter((tx: any) => {
+    const mLow = String(tx.motif || '').toLowerCase()
+    return tx.type_piece === 'od' || mLow.includes('[od]')
+  })
+  for (const od of (!journalOdRes.error && journalOdRes.data ? journalOdRes.data : [])) {
+    const tiersLower = String(od.tiers || '').trim().toLowerCase()
+    if (!tiersLower) continue
+    if (od.compte_id) {
+      const alreadyInTx = txOdList.some((tx: any) =>
+        Number(tx.montant || 0) === Number(od.montant || 0) &&
+        String(tx.date_transaction || '').slice(0, 10) === String(od.date_operation || '').slice(0, 10) &&
+        String(tx.motif || '').toLowerCase().includes(`[tiers:${tiersLower}]`)
+      )
+      if (alreadyInTx) continue
+    }
+    for (const [key, item] of fournisseursMap.entries()) {
+      if (tiersLower === key || tiersLower.includes(key) || key.includes(tiersLower)) {
+        if (od.type_operation === 'produit') {
+          item.total_regle += Number(od.montant || 0)
+        } else {
+          item.total_dette += Number(od.montant || 0)
         }
         break
       }
@@ -419,7 +451,7 @@ export async function getReleveFournisseur(fournisseurNomOrId: string) {
   const targetNomLower = targetNom.toLowerCase()
 
   // 1. Récupérer toutes les factures / dettes du fournisseur
-  const [achatsRes, consommationsRes, materielsRes, transactionsRes, comptesRes] = await Promise.all([
+  const [achatsRes, consommationsRes, materielsRes, transactionsRes, comptesRes, journalOdRes] = await Promise.all([
     supabase
       .from('achats_intrants')
       .select('*, intrant:intrant_id(nom, unite_mesure)')
@@ -443,6 +475,11 @@ export async function getReleveFournisseur(fournisseurNomOrId: string) {
       .from('comptes')
       .select('id, nom, type_compte')
       .eq('gie_id', userData.gie_id),
+    supabase
+      .from('journal_od')
+      .select('id, date_operation, tiers, reference_piece, montant, libelle, type_operation, compte_id')
+      .eq('gie_id', userData.gie_id)
+      .order('date_operation', { ascending: true }),
   ])
 
   const comptesMap = new Map<string, string>()
@@ -639,6 +676,63 @@ export async function getReleveFournisseur(fournisseurNomOrId: string) {
           raw: tx,
         })
       }
+    }
+  }
+
+  // E. Écritures directes du journal_od (ex: mode local sans compte de trésorerie)
+  for (const od of (!journalOdRes.error && journalOdRes.data ? journalOdRes.data : [])) {
+    const tiersLower = String(od.tiers || '').trim().toLowerCase()
+    if (!tiersLower) continue
+    if (!(tiersLower === targetNomLower || tiersLower.includes(targetNomLower) || targetNomLower.includes(tiersLower))) {
+      continue
+    }
+    if (od.compte_id) {
+      const alreadyInTx = (transactionsRes.data || []).some((tx: any) =>
+        (tx.type_piece === 'od' || String(tx.motif || '').toLowerCase().includes('[od]')) &&
+        Number(tx.montant || 0) === Number(od.montant || 0) &&
+        String(tx.date_transaction || '').slice(0, 10) === String(od.date_operation || '').slice(0, 10) &&
+        String(tx.motif || '').toLowerCase().includes(`[tiers:${tiersLower}]`)
+      )
+      if (alreadyInTx) continue
+    }
+    const montant = Number(od.montant || 0)
+    const compteNom = od.compte_id ? (comptesMap.get(od.compte_id) || 'Compte') : 'Journal OD (Opération diverse)'
+    if (od.type_operation === 'produit') {
+      mouvements.push({
+        id: `jod-${od.id}`,
+        date: od.date_operation || new Date().toISOString().slice(0, 10),
+        type: 'reglement',
+        nature: 'reglement_tresorerie',
+        designation: od.libelle ? `Avoir / Régularisation OD : ${od.libelle}` : 'Opération diverse (Avoir fournisseur)',
+        quantite: null,
+        unite: null,
+        prix_unitaire: null,
+        montant,
+        debit: 0,
+        credit: montant,
+        solde: 0,
+        piece_ref: od.reference_piece || null,
+        compte_nom: compteNom,
+        raw: od,
+      })
+    } else {
+      mouvements.push({
+        id: `jod-${od.id}`,
+        date: od.date_operation || new Date().toISOString().slice(0, 10),
+        type: 'dette',
+        nature: 'od_charge',
+        designation: od.libelle ? `Charge / Facture OD : ${od.libelle}` : 'Opération diverse (Dette fournisseur)',
+        quantite: null,
+        unite: null,
+        prix_unitaire: null,
+        montant,
+        debit: montant,
+        credit: 0,
+        solde: 0,
+        piece_ref: od.reference_piece || null,
+        compte_nom: compteNom,
+        raw: od,
+      })
     }
   }
 

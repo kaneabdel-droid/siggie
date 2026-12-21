@@ -15,6 +15,7 @@ import {
   ArrowRightLeft,
 } from 'lucide-react'
 import { updateTransaction, deleteTransaction } from '../actions'
+import { updateQueuedAction, removeQueuedAction, type QueuedAction } from '@/lib/offline/offline-storage'
 
 type Campagne = { id: string; nom: string; statut: string }
 type Compte = { id: string; nom: string; type_compte?: string }
@@ -40,6 +41,8 @@ type Transaction = {
   date_transaction?: string | null
   date_effective?: string | null
   created_at?: string | null
+  isPendingLocal?: boolean
+  pendingAction?: QueuedAction
 }
 
 export default function TransactionRowActions({
@@ -277,7 +280,7 @@ export default function TransactionRowActions({
       if (mat) matNom = mat.nom
     }
 
-    const res = await updateTransaction(transaction.id, {
+    const payload = {
       compte_id: selectedCompteId || transaction.compte_id,
       type_transaction: typeTransaction,
       montant: numericMontant,
@@ -296,7 +299,24 @@ export default function TransactionRowActions({
       is_remboursement: isRemb,
       mode_remboursement: modeRemboursement,
       montant_remboursement: isRemb ? numRemb : 0,
-    })
+    }
+
+    if (transaction.isPendingLocal && transaction.pendingAction) {
+      await updateQueuedAction({
+        ...transaction.pendingAction,
+        label: `Écriture trésorerie — ${typeTransaction === 'entree' ? '+' : '-'}${numericMontant} (${motif})`,
+        payload,
+      })
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('demba-offline-queue-changed'))
+      }
+      setLoading(false)
+      setIsEditOpen(false)
+      onSuccess()
+      return
+    }
+
+    const res = await updateTransaction(transaction.id, payload)
 
     setLoading(false)
     if (res?.error) {
@@ -309,6 +329,13 @@ export default function TransactionRowActions({
 
   async function handleDelete() {
     setLoading(true)
+    if (transaction.isPendingLocal) {
+      await removeQueuedAction(transaction.id)
+      setLoading(false)
+      setIsDeleteOpen(false)
+      onSuccess()
+      return
+    }
     const res = await deleteTransaction(transaction.id)
     setLoading(false)
     if (res?.error) {
@@ -563,11 +590,10 @@ export default function TransactionRowActions({
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <label
-                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                                    modeRemboursement === 'total'
+                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${modeRemboursement === 'total'
                                       ? 'border-primary bg-primary/15 ring-1 ring-primary/40 shadow-xs'
                                       : 'border-surface-border bg-background hover:bg-surface'
-                                  }`}
+                                    }`}
                                 >
                                   <input
                                     type="radio"
@@ -590,11 +616,10 @@ export default function TransactionRowActions({
                                 </label>
 
                                 <label
-                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                                    modeRemboursement === 'partiel'
+                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${modeRemboursement === 'partiel'
                                       ? 'border-primary bg-primary/15 ring-1 ring-primary/40 shadow-xs'
                                       : 'border-surface-border bg-background hover:bg-surface'
-                                  }`}
+                                    }`}
                                 >
                                   <input
                                     type="radio"
@@ -642,9 +667,8 @@ export default function TransactionRowActions({
                                         <span className="font-mono font-bold">{mRemb.toLocaleString()} FCFA</span>
                                       </div>
                                       <div
-                                        className={`flex justify-between font-semibold ${
-                                          reliquat >= 0 ? 'text-emerald-600' : 'text-danger'
-                                        }`}
+                                        className={`flex justify-between font-semibold ${reliquat >= 0 ? 'text-emerald-600' : 'text-danger'
+                                          }`}
                                       >
                                         <span>Reliquat au crédit du compte membre :</span>
                                         <span className="font-mono font-bold">
@@ -754,11 +778,10 @@ export default function TransactionRowActions({
 
               {/* Répartition / Affectation Matériel */}
               <div
-                className={`rounded-xl border p-3.5 space-y-2 ${
-                  isCaisseMat
+                className={`rounded-xl border p-3.5 space-y-2 ${isCaisseMat
                     ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20'
                     : 'border-surface-border bg-background/30'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <label
@@ -826,7 +849,7 @@ export default function TransactionRowActions({
                 </select>
               </div>
 
-                            {/* Imputation budgétaire */}
+              {/* Imputation budgétaire */}
               <div>
                 <label
                   htmlFor={`imputation_id_${transaction.id}`}

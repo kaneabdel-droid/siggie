@@ -24,7 +24,11 @@ export async function executeOfflineSafe<T = any>(
 ): Promise<OfflineSafeResult<T>> {
   const { actionType, label, payload, onlineAction } = options
 
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+
+  if (!isLocalHost && typeof navigator !== 'undefined' && !navigator.onLine) {
     await enqueueOfflineAction({
       actionType,
       label,

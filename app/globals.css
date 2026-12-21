@@ -69,11 +69,17 @@
   --font-heading: var(--font-outfit);
 }
 
+html {
+  overflow-y: auto;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* Impression d'une section isolée (voir PrintSectionButton). Un simple

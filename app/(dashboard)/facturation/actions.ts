@@ -333,7 +333,9 @@ export async function getFactures() {
     }
   })
 
-  const facturesPrestations = (prestationsRes.data || []).map((p: any) => {
+  // Regrouper les prestations par (campagne, membre/client, matériel)
+  const prestationGroups = new Map<string, any[]>()
+  for (const p of (prestationsRes.data || []) as any[]) {
     const cNomLower = String(p.client_nom || '').trim().toLowerCase()
     const matchedMembre = p.membre_id
       ? membresById.get(p.membre_id)
@@ -349,37 +351,87 @@ export async function getFactures() {
       }
       : null
 
+    const campKey = p.campagne_id || p.campagne?.id || 'no-campagne'
+    const tiersKey = isMembre
+      ? `membre:${matchedMembre?.id || p.membre_id || cNomLower}`
+      : `client:${matchedClient?.id || p.client_id || cNomLower}`
+    const matKey = p.materiel_id || p.materiel?.nom || 'no-materiel'
+    const groupKey = `${campKey}|${tiersKey}|${matKey}`
+
     const montant = Number(p.montant_facture || 0)
     const paidFromTags = paidByDocKey.get(`prestation:${p.id}`) || 0
     const rec = recMap.get(p.id)
     const montantPaye = rec ? rec.montantPaye : Math.max(Number(p.montant_paye || 0), paidFromTags)
-    const statut = rec
-      ? rec.statut
-      : (p.statut_paiement || (montantPaye >= montant && montant > 0 ? 'payee' : montantPaye > 0 ? 'partiellement_paye' : 'impayee'))
-    const qte = Number(p.quantite_traitee || p.superficie || 0)
-    const uniteStr = p.unite === 'autre' ? (p.unite_autre || '') : (p.unite || 'ha')
+
+    const enriched = {
+      ...p,
+      _matchedMembre: matchedMembre,
+      _matchedClient: matchedClient,
+      _isMembre: isMembre,
+      _montant: montant,
+      _montantPaye: montantPaye,
+    }
+    const arr = prestationGroups.get(groupKey) || []
+    arr.push(enriched)
+    prestationGroups.set(groupKey, arr)
+  }
+
+  const facturesPrestations = Array.from(prestationGroups.values()).map((group) => {
+    // Trier chronologiquement à l'intérieur du groupe
+    group.sort((a, b) => new Date(a.date_prestation || a.created_at || 0).getTime() - new Date(b.date_prestation || b.created_at || 0).getTime())
+    const first = group[0]
+    const last = group[group.length - 1]
+    const isMembre = first._isMembre
+    const matchedMembre = first._matchedMembre
+    const matchedClient = first._matchedClient
+
+    const totalMontant = group.reduce((s, item) => s + item._montant, 0)
+    const totalPaye = group.reduce((s, item) => s + item._montantPaye, 0)
+    const statut = totalPaye >= totalMontant && totalMontant > 0
+      ? 'payee'
+      : totalPaye > 0
+        ? 'partiellement_paye'
+        : 'impayee'
+
+    const matNom = first.materiel?.nom || ''
+    const designation = group.length === 1
+      ? (() => {
+        const qte = Number(first.quantite_traitee || first.superficie || 0)
+        const uniteStr = first.unite === 'autre' ? (first.unite_autre || '') : (first.unite || 'ha')
+        return `${first.type_prestation || 'Prestation'}${matNom ? ` (${matNom})` : ''}${qte > 0 ? ` · ${qte} ${uniteStr}` : ''}`
+      })()
+      : `${matNom ? `Prestations ${matNom}` : 'Prestations matériel'} (${group.length} prestations)`
+
+    const prestationsClean = group.map(({ _matchedMembre, _matchedClient, _isMembre, _montant, _montantPaye, ...rest }) => rest)
 
     return {
-      id: `prestation-${p.id}`,
-      raw_id: p.id,
+      id: `prestation-${first.id}`,
+      raw_id: first.id,
       type_document: 'prestation' as const,
       tiers_type: isMembre ? ('membre' as const) : ('client' as const),
-      membre_id: matchedMembre?.id || p.membre_id || null,
+      membre_id: matchedMembre?.id || first.membre_id || null,
       membre: matchedMembre || null,
-      client_id: matchedClient?.id || p.client_id || null,
+      client_id: matchedClient?.id || first.client_id || null,
       client: matchedClient || null,
-      client_nom: p.client_nom || (matchedMembre ? `${matchedMembre.prenom} ${matchedMembre.nom}`.trim() : matchedClient?.nom),
-      client_telephone: p.client_telephone || matchedMembre?.telephone || matchedClient?.telephone || null,
-      campagne_id: p.campagne_id || p.campagne?.id || null,
-      campagne: p.campagne || null,
-      designation: `${p.type_prestation || 'Prestation'}${p.materiel?.nom ? ` (${p.materiel.nom})` : ''}${qte > 0 ? ` · ${qte} ${uniteStr}` : ''}`,
-      date_emission: p.date_prestation || p.created_at,
-      montant_total: montant,
+      client_nom: first.client_nom || (matchedMembre ? `${matchedMembre.prenom} ${matchedMembre.nom}`.trim() : matchedClient?.nom),
+      client_telephone: first.client_telephone || matchedMembre?.telephone || matchedClient?.telephone || null,
+      campagne_id: first.campagne_id || first.campagne?.id || null,
+      campagne: first.campagne || null,
+      designation,
+      date_emission: last.date_prestation || last.created_at,
+      montant_total: totalMontant,
       montant_interet: 0,
-      montant_paye: montantPaye,
+      montant_paye: totalPaye,
       statut,
       imputation_releve: isMembre ? 'releve_membre' : 'releve_client',
-      raw: { ...p, membre: matchedMembre, client: matchedClient, tiers_type: isMembre ? 'membre' : 'client' },
+      raw: {
+        ...first,
+        montant_facture: totalMontant,
+        membre: matchedMembre,
+        client: matchedClient,
+        tiers_type: isMembre ? 'membre' : 'client',
+        prestations: prestationsClean,
+      },
     }
   })
 

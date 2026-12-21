@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plaquette Commerciale — SIGGIE | Demba Solution</title>
+  <style>
+    :root {
+      --primary: #14532d;
+      --accent: #16a34a;
+      --accent-light: #dcfce7;
+      --dark: #1c1917;
+      --muted: #57534e;
+      --border: #e7e5e4;
+      --bg: #fafaf9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--dark); background: #f5f5f4; line-height: 1.5; }
+    .toolbar { position: sticky; top: 0; z-index: 20; background: var(--dark); color: #fff; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .toolbar button { background: var(--accent); color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    .page { width: 210mm; min-height: 297mm; margin: 20px auto; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.08); padding: 16mm 16mm 14mm; }
+    .hero { background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%); color: #fff; border-radius: 14px; padding: 22px 26px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .hero h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+    .hero p { font-size: 13.5px; opacity: 0.94; margin-top: 6px; max-width: 420px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .badge { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .hero-box { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); border-radius: 10px; padding: 12px 16px; text-align: center; min-width: 175px; }
+    .hero-box .big { font-size: 19px; font-weight: 800; }
+    .hero-box .small { font-size: 11px; opacity: 0.92; }
+    h2 { font-size: 14.5px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; margin: 16px 0 10px; border-bottom: 2px solid var(--accent-light); padding-bottom: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { border: 1px solid var(--border); background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+    .card h3 { font-size: 13px; font-weight: 700; color: var(--dark); margin-bottom: 4px; }
+    .card p { font-size: 11.5px; color: var(--muted); }
+    .local-box { background: var(--accent-light); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin-top: 6px; }
+    .local-box strong { display: block; font-size: 13px; color: var(--primary); margin-bottom: 4px; }
+    .local-box p { font-size: 12px; color: var(--dark); }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: var(--primary); color: #fff; font-weight: 700; font-size: 11.5px; }
+    tr:nth-child(even) td { background: var(--bg); }
+    .price { font-weight: 800; color: var(--primary); font-size: 13px; white-space: nowrap; }
+    .footer { margin-top: 18px; padding: 12px 16px; border-radius: 10px; background: var(--dark); color: #fff; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .footer strong { color: #fbbf24; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .page { margin: 0; box-shadow: none; width: 100%; min-height: auto; padding: 12mm; }
+      @page { size: A4; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>SIGGIE</strong> — Plaquette Commerciale (A4)</span>
+    <button onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+  </div>
+  <div class="page">
+    <div class="hero">
+      <div>
+        <h1>SIGGIE</h1>
+        <p>Gestion complète pour Coopératives Agricoles & GIE</p>
+        <div class="badge-row">
+          <span class="badge">Cloud SaaS</span>
+          <span class="badge">SIGGIE Local (Hors-Ligne)</span>
+          <span class="badge">Windows · Mac · Linux · Mobile</span>
+        </div>
+      </div>
+      <div class="hero-box">
+        <div class="small">À partir de</div>
+        <div class="big">40 000 FCFA / an</div>
+        <div class="small">Version Locale · SaaS dès 50 000 FCFA/an</div>
+      </div>
+    </div>
+
+    <h2>Fonctionnalités Clés</h2>
+    <div class="grid-2">
+      <div class="card"><h3>👥 Membres, Clients & Fournisseurs</h3><p>Fiches complètes, soldes initiaux avec justificatifs, relevés individuels et comptes tiers unifiés.</p></div>
+      <div class="card"><h3>🌾 Campagnes & Intrants</h3><p>Suivi des campagnes, crédits bancaires, achats/stocks d’intrants, distributions aux membres et superficies.</p></div>
+      <div class="card"><h3>🧾 Facturation & Remboursements</h3><p>Factures PDF & WhatsApp 1-clic, paiements espèces, bons, chèques, nature et gestion des ristournes.</p></div>
+      <div class="card"><h3>🚜 Parc Matériel & Rentabilité</h3><p>Prestations (ha/h), rapport d’exploitation à l’hectare, consommations carburant/personnel, amortissements et résultat net.</p></div>
+      <div class="card"><h3>💰 Trésorerie, OD & Rapprochement</h3><p>Journaux caisse/banque, Journal OD, imputations comptables et rapprochement bancaire.</p></div>
+      <div class="card"><h3>📊 Bilans & Suivi Budgétaire</h3><p>Budget exploitation & matériel, consolidation, SMT/Bilan annuel et détail des opérations au clic.</p></div>
+    </div>
+
+    <h2>Version Locale Installable (100 % Hors-Ligne)</h2>
+    <div class="local-box">
+      <strong>💻 SIGGIE Local — Travaillez sans Internet</strong>
+      <p>Application installable 100 % hors-ligne (Windows .exe, macOS, Linux, PWA Mobile) avec base locale autonome et synchronisation 1-clic vers le SaaS.</p>
+    </div>
+
+    <h2>Tarifs d’entrée (SaaS &amp; Version Locale)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Offre</th>
+          <th>Inclus</th>
+          <th>Tarif</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>SaaS (Cloud en ligne)</strong></td><td>Accès multi-postes sur Internet + mises à jour continues</td><td class="price">À partir de 50 000 FCFA / an</td></tr>
+        <tr><td><strong>SIGGIE Local — Abonnement annuel</strong></td><td>Installation locale hors-ligne + synchro SaaS</td><td class="price">À partir de 40 000 FCFA / an</td></tr>
+        <tr><td><strong>SIGGIE Local — Licence illimitée</strong></td><td>Licence à vie (payable en 2 tranches de 75 000 FCFA)</td><td class="price">À partir de 150 000 FCFA</td></tr>
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <div>
+        <strong>Demba Solution</strong> — Démonstration &amp; Déploiement<br />
+        <span>Site : <strong>https://dembasolution.com</strong></span>
+      </div>
+      <div style="text-align: right;">
+        <div>WhatsApp / Tél : <strong>+221 70 848 42 98</strong></div>
+        <div>Email : <strong>support@dembasolution.com</strong></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

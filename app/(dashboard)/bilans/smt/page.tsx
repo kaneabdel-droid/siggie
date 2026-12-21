@@ -57,10 +57,10 @@ export default async function SMTPage({
     <div>
       <div className="mb-6">
         <h3 className="text-lg font-bold leading-6 text-foreground break-words font-heading">
-          Système Minimal de Trésorerie (SMT)
+          États Financiers — Système Minimal de Trésorerie (SMT) &amp; Système Normal
         </h3>
         <p className="mt-1.5 text-sm text-foreground-muted break-words">
-          États financiers annuels conformes SYSCOHADA : Compte d&apos;exploitation (Global, Exploitation agricole, Matériel), Bilan patrimonial et Livre de trésorerie.
+          Liasse complète conforme SYSCOHADA (Système Normal si CA &gt; 30 000 000 FCFA, sinon SMT), Maroc, Mauritanie, Zone CEMAC, Nigéria, Ghana et Gambie.
         </p>
       </div>
 
@@ -74,6 +74,7 @@ export default async function SMTPage({
           annees={annees}
           data={data}
           gieName={tenant?.gieName || 'Mon GIE'}
+          devise={tenant?.devise || 'XOF'}
           canEdit={canEdit}
           dict={dict}
           locale={locale}

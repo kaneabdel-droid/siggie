@@ -143,7 +143,7 @@ export async function getStockNature(campagneId: string) {
       .eq('campagne_id', campagneId)
   }
 
-  const [clientsRes, allRembRes, paiementsClientsRes, sortiesRes] = await Promise.all([
+  const [clientsRes, allRembRes, paiementsClientsRes, sortiesRes, prestationsMaterielRes] = await Promise.all([
     supabase.from('clients_externes').select('id, nom, telephone'),
     supabase
       .from('remboursements')
@@ -155,6 +155,11 @@ export async function getStockNature(campagneId: string) {
       .from('sorties_stock_nature')
       .select('id, type_sortie, tiers_type, membre_id, tiers_nom, client_id, quantite, prix_unitaire, motif, date_sortie, membres(id, prenom, nom, code_membre, telephone)')
       .eq('campagne_id', campagneId),
+    supabase
+      .from('materiel_prestations')
+      .select('id, date_prestation, type_prestation, client_nom, tiers_type, membre_id, client_id, quantite_obtenue, unite_obtenue, taux_part, prix_unitaire_part, montant_facture, variete, produit:produit_id(nom)')
+      .eq('campagne_id', campagneId)
+      .eq('mode_paiement', 'part_recolte'),
   ])
 
   const clientMap = new Map((clientsRes.data || []).map((c: any) => [c.id, c]))
@@ -384,6 +389,41 @@ export async function getStockNature(campagneId: string) {
       variete: varMatch ? varMatch[1].trim() : null,
       motif: prodMatch ? prodMatch[1].trim() : motifStr.replace(/\[[^\]]*\]/g, '').trim(),
       raw: pc,
+    })
+  }
+
+  // 7b. Entrées de stock issues directement des prestations matériel (mode part de récolte)
+  for (const mp of (prestationsMaterielRes.data || []) as any[]) {
+    const qteObtenue = Number(mp.quantite_obtenue || 0)
+    const tauxPart = Number(mp.taux_part || 0)
+    const qtePart = (qteObtenue * tauxPart) / 100
+    if (!qtePart || qtePart <= 0) continue
+
+    const prodObj = Array.isArray(mp.produit) ? mp.produit[0] : mp.produit
+    const produitMvt = prodObj?.nom ? String(prodObj.nom).trim() : defaultProduitCampagne
+    const uniteMvt = mp.unite_obtenue || 'sac'
+    const puPart = mp.prix_unitaire_part != null && Number(mp.prix_unitaire_part) > 0
+      ? Number(mp.prix_unitaire_part)
+      : (Number(mp.montant_facture || 0) > 0 ? Number(mp.montant_facture) / qtePart : Number(campagne.prix_collecte || 0))
+
+    ensureProduit(produitMvt, uniteMvt)
+
+    mouvements.push({
+      id: `prestation-stock-${mp.id}`,
+      date: mp.date_prestation,
+      type: 'entree',
+      tiers: mp.client_nom || 'Bénéficiaire prestation',
+      tiers_type: mp.tiers_type === 'membre' ? 'membre' : 'client',
+      produit: produitMvt,
+      membre: null,
+      client: mp.client_id ? { id: mp.client_id, nom: mp.client_nom } : null,
+      prix_unitaire: puPart,
+      quantite: qtePart,
+      unite: uniteMvt,
+      origine_stock: 'materiel',
+      variete: mp.variete || null,
+      motif: `Prestation matériel : ${mp.type_prestation || 'Part de récolte'}`,
+      raw: mp,
     })
   }
 

@@ -241,8 +241,8 @@ export default function StockNatureClient({
                         <div className="text-foreground-muted text-[11px] flex items-center justify-between">
                           <span>Stock Initial</span>
                           <span className={`text-[9px] font-semibold px-1 py-0.2 rounded ${pSum.stockInitial.secteur === 'materiel'
-                              ? 'bg-secondary/15 text-secondary border border-secondary/20'
-                              : 'bg-primary/10 text-primary border border-primary/20'
+                            ? 'bg-secondary/15 text-secondary border border-secondary/20'
+                            : 'bg-primary/10 text-primary border border-primary/20'
                             }`}>
                             {pSum.stockInitial.secteur === 'materiel' ? '🚜 Matériel' : '🌱 Exploitation'}
                           </span>
@@ -358,8 +358,8 @@ export default function StockNatureClient({
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           {isReport && (
                             <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${m.origine_stock === 'materiel'
-                                ? 'bg-secondary/15 text-secondary border border-secondary/20'
-                                : 'bg-primary/10 text-primary border border-primary/20'
+                              ? 'bg-secondary/15 text-secondary border border-secondary/20'
+                              : 'bg-primary/10 text-primary border border-primary/20'
                               }`}>
                               {m.origine_stock === 'materiel' ? '🚜 Secteur : Matériel' : '🌱 Secteur : Exploitation'}
                             </span>
@@ -382,8 +382,8 @@ export default function StockNatureClient({
 
                           {isVente && (
                             <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${m.origine_stock === 'materiel' || /moissonneuse|materiel|matériel|prestation/i.test(m.motif || '')
-                                ? 'bg-secondary/15 text-secondary border border-secondary/20'
-                                : 'bg-primary/10 text-primary border border-primary/20'
+                              ? 'bg-secondary/15 text-secondary border border-secondary/20'
+                              : 'bg-primary/10 text-primary border border-primary/20'
                               }`}>
                               {m.origine_stock === 'materiel' || /moissonneuse|materiel|matériel|prestation/i.test(m.motif || '')
                                 ? 'CA Matériel'
@@ -446,11 +446,11 @@ export default function StockNatureClient({
                               setEditInitialProduit(m.produit)
                               setEditInitialModalOpen(true)
                             }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-surface border border-surface-border text-foreground hover:bg-surface-hover hover:border-primary/40 transition-colors shadow-2xs"
+                            className="inline-flex items-center justify-center p-1.5 rounded-md bg-surface border border-surface-border text-foreground hover:bg-surface-hover hover:border-primary/40 transition-colors shadow-2xs"
                             title="Modifier ce stock initial et son secteur d'appartenance"
+                            aria-label="Modifier"
                           >
                             <Pencil className="h-3.5 w-3.5 text-primary" />
-                            <span>Modifier</span>
                           </button>
                         )}
 

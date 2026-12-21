@@ -21,12 +21,15 @@ import {
   X,
 } from 'lucide-react'
 import { saveSmtSaisie } from './actions'
+import LiasseCompleteTab from './LiasseCompleteTab'
+import { SEUIL_SYSTEME_NORMAL_FCFA } from '@/lib/liasse-fiscale'
 
 type Props = {
   annee: number
   annees: number[]
   data: SMTData
   gieName: string
+  devise?: string
   canEdit: boolean
   dict: any
   locale: string
@@ -37,13 +40,17 @@ export default function SMTClient({
   annees,
   data,
   gieName,
+  devise = 'XOF',
   canEdit,
   dict,
   locale,
 }: Props) {
   const router = useRouter()
   const unite = useUnite()
-  const [activeTab, setActiveTab] = useState<'exploitation' | 'bilan' | 'tresorerie'>('exploitation')
+  const estSystemeNormal = Number(data.compteExploitation.global.totalRecettes || 0) > SEUIL_SYSTEME_NORMAL_FCFA
+  const [activeTab, setActiveTab] = useState<'exploitation' | 'bilan' | 'tresorerie' | 'liasse'>(
+    estSystemeNormal ? 'liasse' : 'exploitation'
+  )
   const [voletTab, setVoletTab] = useState<'global' | 'agricole' | 'materiel'>('global')
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState<string | null>(null)
@@ -222,6 +229,18 @@ export default function SMTClient({
         >
           <Wallet className="w-4 h-4" />
           3. Livre & Flux de Trésorerie SMT
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('liasse')}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition ${activeTab === 'liasse'
+            ? 'border-primary text-primary'
+            : 'border-transparent text-foreground-muted hover:text-foreground'
+            }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          4. Liasse Complète &amp; Annexes ({estSystemeNormal ? 'Système Normal' : 'SMT'} · Multi-pays)
         </button>
       </div>
 
@@ -984,6 +1003,19 @@ export default function SMTClient({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* 4. LIASSE COMPLÈTE DES ÉTATS FINANCIERS (SN / SMT & MULTI-PAYS)      */}
+      {/* ==================================================================== */}
+      {activeTab === 'liasse' && (
+        <LiasseCompleteTab
+          data={data}
+          gieName={gieName}
+          devise={devise}
+          unite={unite.trim()}
+          locale={locale}
+        />
       )}
 
       {/* Modal d'affichage du détail de la ligne cliquée */}

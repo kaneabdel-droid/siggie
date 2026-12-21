@@ -259,7 +259,7 @@ export async function getReleveClient(clientId: string) {
     .eq('type_sortie', 'vente')
     .eq('tiers_type', 'client')
 
-  let [ventesRes, prestationsRes, paiementsRes, remboursementsRes, transactionsRes]: [any, any, any, any, any] = await Promise.all([
+  let [ventesRes, prestationsRes, paiementsRes, remboursementsRes, transactionsRes, journalOdRes]: [any, any, any, any, any, any] = await Promise.all([
     ventesQuery,
     supabase
       .from('materiel_prestations')
@@ -274,8 +274,10 @@ export async function getReleveClient(clientId: string) {
       .eq('client_id', clientId),
     supabase
       .from('transactions')
-      .select('id, montant, date_transaction, motif, type_piece, type_transaction')
-      .eq('type_transaction', 'entree'),
+      .select('id, montant, date_transaction, motif, type_piece, type_transaction'),
+    supabase
+      .from('journal_od')
+      .select('id, date_operation, tiers, reference_piece, montant, libelle, type_operation, compte_id'),
   ])
 
   if (ventesRes.error) return { error: ventesRes.error.message }
@@ -488,26 +490,73 @@ export async function getReleveClient(clientId: string) {
   }
 
   for (const tx of (transactionsRes.data || []) as any[]) {
-    const txMotif = String(tx.motif || '').toLowerCase()
-    const isDirectMatch = txMotif.includes(clientNomLower) || txMotif.includes(`tiers:${clientNomLower}`)
+    const txMotif = String(tx.motif || '')
+    const txMotifLower = txMotif.toLowerCase()
+    const isDirectMatch = txMotifLower.includes(clientNomLower) || txMotifLower.includes(`tiers:${clientNomLower}`)
     if (!isDirectMatch) continue
 
-    // Éviter le double comptage si déjà comptabilisé dans paiements_clients
-    const alreadyInPaiements = (paiementsRes.data || []).some((pc: any) => {
-      return Number(pc.montant || 0) === Number(tx.montant || 0)
-    })
-    if (alreadyInPaiements) continue
+    const isOD = tx.type_piece === 'od' || txMotifLower.includes('[od]')
 
-    const cleanMotif = String(tx.motif || '').replace(/\[[^\]]*\]/g, '').trim()
+    // Éviter le double comptage si déjà comptabilisé dans paiements_clients
+    if (!isOD && tx.type_transaction === 'entree') {
+      const alreadyInPaiements = (paiementsRes.data || []).some((pc: any) => {
+        return Number(pc.montant || 0) === Number(tx.montant || 0)
+      })
+      if (alreadyInPaiements) continue
+    }
+
+    const cleanMotif = txMotif.replace(/\[[^\]]*\]/g, '').trim()
+    if (isOD) {
+      const isProduit = txMotifLower.includes('[type_op:produit]') || tx.type_transaction === 'entree'
+      mouvements.push({
+        id: `od-${tx.id}`,
+        date: tx.date_transaction || new Date().toISOString().slice(0, 10),
+        type: isProduit ? 'vente' : 'paiement',
+        designation: cleanMotif ? `Opération Diverse (OD) : ${cleanMotif}` : 'Opération Diverse (OD)',
+        quantite: null,
+        unite: null,
+        prix_unitaire: null,
+        montant: Number(tx.montant || 0),
+      })
+    } else if (tx.type_transaction === 'entree') {
+      mouvements.push({
+        id: `tx-${tx.id}`,
+        date: tx.date_transaction || new Date().toISOString().slice(0, 10),
+        type: 'paiement',
+        designation: cleanMotif ? `Règlement Trésorerie (${cleanMotif})` : 'Règlement Trésorerie (Caisse/Banque)',
+        quantite: null,
+        unite: null,
+        prix_unitaire: null,
+        montant: Number(tx.montant || 0),
+      })
+    }
+  }
+
+  for (const od of (!journalOdRes.error && journalOdRes.data ? journalOdRes.data : []) as any[]) {
+    const tiersLower = String(od.tiers || '').trim().toLowerCase()
+    if (!tiersLower) continue
+    if (!(tiersLower === clientNomLower || tiersLower.includes(clientNomLower) || clientNomLower.includes(tiersLower))) {
+      continue
+    }
+    if (od.compte_id) {
+      const alreadyInTx = (transactionsRes.data || []).some((tx: any) =>
+        (tx.type_piece === 'od' || String(tx.motif || '').toLowerCase().includes('[od]')) &&
+        Number(tx.montant || 0) === Number(od.montant || 0) &&
+        String(tx.date_transaction || '').slice(0, 10) === String(od.date_operation || '').slice(0, 10) &&
+        String(tx.motif || '').toLowerCase().includes(`[tiers:${tiersLower}]`)
+      )
+      if (alreadyInTx) continue
+    }
+    const isProduit = od.type_operation === 'produit'
     mouvements.push({
-      id: `tx-${tx.id}`,
-      date: tx.date_transaction || new Date().toISOString().slice(0, 10),
-      type: 'paiement',
-      designation: cleanMotif ? `Règlement Trésorerie (${cleanMotif})` : 'Règlement Trésorerie (Caisse/Banque)',
+      id: `jod-${od.id}`,
+      date: od.date_operation || new Date().toISOString().slice(0, 10),
+      type: isProduit ? 'vente' : 'paiement',
+      designation: od.libelle ? `Opération Diverse (OD) : ${od.libelle}` : 'Opération Diverse (OD)',
       quantite: null,
       unite: null,
       prix_unitaire: null,
-      montant: Number(tx.montant || 0),
+      montant: Number(od.montant || 0),
     })
   }
 

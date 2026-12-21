@@ -260,7 +260,7 @@ export default function ClientLayout({
         </div>
       </div>
 
-      <div className="lg:pl-60">
+      <div className="lg:pl-60 min-h-screen flex flex-col">
         <div className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-surface-border bg-background px-4 shadow-sm sm:gap-x-6 sm:px-6 lg:px-8">
           <button type="button" className="-m-2.5 p-2.5 text-foreground-muted lg:hidden" onClick={() => setSidebarOpen(true)}>
             <span className="sr-only">{dict.header.open_sidebar}</span>
@@ -283,7 +283,7 @@ export default function ClientLayout({
           </div>
         </div>
 
-        <main className="py-10">
+        <main className="flex-1 py-6 sm:py-10 overflow-y-auto">
           <div className="px-4 sm:px-6 lg:px-8">
             <DeviseProvider devise={devise}>{children}</DeviseProvider>
           </div>

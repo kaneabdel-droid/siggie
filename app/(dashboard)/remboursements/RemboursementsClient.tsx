@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { Search, Wallet, Scale, CreditCard, FileCheck, MoreHorizontal, Coins, CheckCircle2, AlertCircle, Wheat, Layers, Info } from 'lucide-react'
+import { Search, Wallet, Scale, CreditCard, FileCheck, MoreHorizontal, Coins, CheckCircle2, AlertCircle, Wheat, Layers, Info, Sprout } from 'lucide-react'
 import PaiementModal from './PaiementModal'
 import { useUnite } from '@/components/DeviseProvider'
 import FactureWhatsAppModal from '@/app/(dashboard)/facturation/FactureWhatsAppModal'
@@ -12,6 +12,7 @@ import FicheClientModal from '@/components/FicheClientModal'
 export default function RemboursementsClient({
   factures,
   comptes,
+  campagnes = [],
   dict,
   locale,
   gieName = 'Mon GIE',
@@ -19,6 +20,7 @@ export default function RemboursementsClient({
 }: {
   factures: any[],
   comptes: { id: string; nom: string }[],
+  campagnes?: { id: string; nom: string; statut?: string }[],
   dict: any,
   locale: string,
   gieName?: string,
@@ -27,6 +29,14 @@ export default function RemboursementsClient({
   const unite = useUnite()
   const [searchTerm, setSearchTerm] = useState('')
   const [filterMode, setFilterMode] = useState<'a_recouvrer' | 'surplus' | 'all'>('a_recouvrer')
+  const defaultCampagneId = useMemo(() => {
+    const enCours = campagnes.find((c) => {
+      const s = String(c.statut || '').toLowerCase()
+      return s === 'en_cours' || s === 'active' || s === 'ouverte'
+    })
+    return enCours?.id || 'all'
+  }, [campagnes])
+  const [selectedCampagneId, setSelectedCampagneId] = useState<string>(defaultCampagneId)
   const [selectedSpecId, setSelectedSpecId] = useState<string>('all')
   const [selectedFactureId, setSelectedFactureId] = useState<string | null>(null)
   const [paiementType, setPaiementType] = useState<'espece' | 'nature' | 'bon' | 'cheque' | 'autre' | null>(null)
@@ -57,6 +67,11 @@ export default function RemboursementsClient({
   }, [speculations, factures])
 
   const filteredFactures = factures.filter((f) => {
+    if (selectedCampagneId !== 'all') {
+      const fCampId = f.campagne_id || f.campagne?.id
+      if (fCampId !== selectedCampagneId) return false
+    }
+
     // Si un filtre spéculation spécifique est actif, exclure les factures qui ne concernent pas cette spéculation
     let spDetail: any = null
     if (selectedSpecId !== 'all') {
@@ -160,6 +175,30 @@ export default function RemboursementsClient({
                 Toutes
               </button>
             </div>
+            {campagnes.length > 0 && (
+              <div className="relative">
+                <select
+                  value={selectedCampagneId}
+                  onChange={(e) => {
+                    setSelectedCampagneId(e.target.value)
+                    setSelectedSpecId('all')
+                  }}
+                  className="block w-full rounded-md border-0 py-1.5 pl-8 pr-3 bg-background text-foreground ring-1 ring-inset ring-surface-border text-xs focus:ring-2 focus:ring-primary shadow-xs cursor-pointer"
+                  title="Sélectionner la campagne"
+                >
+                  <option value="all">Toutes les campagnes</option>
+                  {campagnes.map((c) => {
+                    const isEnCours = ['en_cours', 'active', 'ouverte'].includes(String(c.statut || '').toLowerCase())
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.nom}{isEnCours ? ' (En cours)' : ''}
+                      </option>
+                    )
+                  })}
+                </select>
+                <Sprout className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-foreground-muted" />
+              </div>
+            )}
             {availableSpeculations.length > 0 && (
               <div className="relative">
                 <select
@@ -442,10 +481,10 @@ export default function RemboursementsClient({
                                     </td>
                                     <td className="py-2.5 px-2 text-center">
                                       <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${sp.taux_recouvrement >= 100
-                                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                          : sp.taux_recouvrement >= 50
-                                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                        : sp.taux_recouvrement >= 50
+                                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
                                         }`}>
                                         {sp.taux_recouvrement}%
                                       </span>
@@ -641,9 +680,9 @@ export default function RemboursementsClient({
                               <div key={p.id || idx} className="px-3 py-2 text-xs flex items-center justify-between hover:bg-surface/50 transition-colors">
                                 <div className="flex items-center gap-2">
                                   <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${p.mode === 'nature' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' :
-                                      p.mode === 'bon' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20' :
-                                        p.mode === 'cheque' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
-                                          'bg-primary/10 text-primary border border-primary/20'
+                                    p.mode === 'bon' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20' :
+                                      p.mode === 'cheque' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
+                                        'bg-primary/10 text-primary border border-primary/20'
                                     }`}>
                                     {p.modeLabel}
                                   </span>

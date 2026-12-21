@@ -16,7 +16,7 @@ export async function getReleveMembre(membreId: string) {
 
   if (!membre) return { error: "Membre introuvable" }
 
-  const [facturesRes, prestationsRes, sortiesStockRes, ristournesRes, txRes, rembRes] = await Promise.all([
+  const [facturesRes, prestationsRes, sortiesStockRes, ristournesRes, txRes, rembRes, journalOdRes] = await Promise.all([
     supabase
       .from('factures')
       .select('id, montant_total, montant_interet, montant_paye, statut, date_emission, created_at, campagnes(id, nom, date_debut, produit_collecte, prix_collecte)')
@@ -46,6 +46,9 @@ export async function getReleveMembre(membreId: string) {
       .from('remboursements')
       .select('id, montant_fcfa, date_paiement, reference_piece')
       .eq('membre_id', membreId),
+    supabase
+      .from('journal_od')
+      .select('id, date_operation, tiers, reference_piece, montant, libelle, type_operation, compte_id'),
   ])
 
   if (facturesRes.error) return { error: facturesRes.error.message }
@@ -231,6 +234,50 @@ export async function getReleveMembre(membreId: string) {
     }
   }
 
+  // Écritures directes du journal_od (ex: mode local sans compte de trésorerie)
+  for (const od of (!journalOdRes.error && journalOdRes.data ? journalOdRes.data : []) as any[]) {
+    const tNom = String(od.tiers || '').trim().toLowerCase()
+    if (!tNom) continue
+    const matchesMember =
+      tNom === nomComplet1 ||
+      tNom === nomComplet2 ||
+      (pNomReleve && nNomReleve && tNom.includes(pNomReleve) && tNom.includes(nNomReleve))
+    if (!matchesMember) continue
+    if (od.compte_id) {
+      const alreadyInTx = (txRes.data || []).some((tx: any) =>
+        (tx.type_piece === 'od' || String(tx.motif || '').toLowerCase().includes('[od]')) &&
+        Number(tx.montant || 0) === Number(od.montant || 0) &&
+        String(tx.date_transaction || '').slice(0, 10) === String(od.date_operation || '').slice(0, 10) &&
+        String(tx.motif || '').toLowerCase().includes(`[tiers:${tNom}]`)
+      )
+      if (alreadyInTx) continue
+    }
+    const refDesc = od.reference_piece ? ` (Réf: ${od.reference_piece})` : ''
+    if (od.type_operation === 'produit') {
+      operations.push({
+        id: `jod-${od.id}`,
+        type_ligne: 'facture_campagne',
+        campagne: `Opération Diverse (OD) : ${od.libelle || 'Crédit membre'}${refDesc}`,
+        date: od.date_operation || new Date().toISOString().slice(0, 10),
+        montant_facture: 0,
+        montant_paye: Number(od.montant || 0),
+        montant_ristourne: 0,
+        raw: od,
+      })
+    } else {
+      operations.push({
+        id: `jod-${od.id}`,
+        type_ligne: 'facture_campagne',
+        campagne: `Opération Diverse (OD) : ${od.libelle || 'Débit membre'}${refDesc}`,
+        date: od.date_operation || new Date().toISOString().slice(0, 10),
+        montant_facture: Number(od.montant || 0),
+        montant_paye: 0,
+        montant_ristourne: 0,
+        raw: od,
+      })
+    }
+  }
+
   operations.sort((a, b) => {
     const ta = a.date ? new Date(a.date).getTime() : 0
     const tb = b.date ? new Date(b.date).getTime() : 0
@@ -263,7 +310,7 @@ export async function getFicheMembre(membreId: string) {
 
   if (!membre) return { error: "Membre introuvable" }
 
-  const [facturesRes, rembRes, prestationsRes, sortiesStockRes, ristournesRes, txRes] = await Promise.all([
+  const [facturesRes, rembRes, prestationsRes, sortiesStockRes, ristournesRes, txRes, journalOdRes] = await Promise.all([
     supabase
       .from('factures')
       .select('id, montant_total, montant_interet, montant_paye, statut, date_emission, created_at, campagnes(id, nom, date_debut, produit_collecte, prix_collecte)')
@@ -294,6 +341,9 @@ export async function getFicheMembre(membreId: string) {
       .from('transactions')
       .select('id, date_transaction, type_transaction, montant, motif, type_piece, created_at, comptes(nom)')
       .order('date_transaction', { ascending: true }),
+    supabase
+      .from('journal_od')
+      .select('id, date_operation, tiers, reference_piece, montant, libelle, type_operation, compte_id'),
   ])
 
   if (facturesRes.error) return { error: facturesRes.error.message }
@@ -480,6 +530,47 @@ export async function getFicheMembre(membreId: string) {
         debit: Number(tx.montant || 0),
         credit: 0,
         raw: tx,
+      })
+    }
+  }
+
+  for (const od of (!journalOdRes.error && journalOdRes.data ? journalOdRes.data : []) as any[]) {
+    const tNom = String(od.tiers || '').trim().toLowerCase()
+    if (!tNom) continue
+    const matchesMember =
+      tNom === nomComplet1 ||
+      tNom === nomComplet2 ||
+      (pNomFiche && nNomFiche && tNom.includes(pNomFiche) && tNom.includes(nNomFiche))
+    if (!matchesMember) continue
+    if (od.compte_id) {
+      const alreadyInTx = (txRes.data || []).some((tx: any) =>
+        (tx.type_piece === 'od' || String(tx.motif || '').toLowerCase().includes('[od]')) &&
+        Number(tx.montant || 0) === Number(od.montant || 0) &&
+        String(tx.date_transaction || '').slice(0, 10) === String(od.date_operation || '').slice(0, 10) &&
+        String(tx.motif || '').toLowerCase().includes(`[tiers:${tNom}]`)
+      )
+      if (alreadyInTx) continue
+    }
+    const refDesc = od.reference_piece ? ` (Réf: ${od.reference_piece})` : ''
+    if (od.type_operation === 'produit') {
+      journal.push({
+        id: `jod-${od.id}`,
+        date: od.date_operation || new Date().toISOString().slice(0, 10),
+        type: 'remboursement',
+        libelle: `Opération Diverse (OD) : ${od.libelle || 'Crédit membre'}${refDesc}`,
+        debit: 0,
+        credit: Number(od.montant || 0),
+        raw: od,
+      })
+    } else {
+      journal.push({
+        id: `jod-${od.id}`,
+        date: od.date_operation || new Date().toISOString().slice(0, 10),
+        type: 'facture',
+        libelle: `Opération Diverse (OD) : ${od.libelle || 'Débit membre'}${refDesc}`,
+        debit: Number(od.montant || 0),
+        credit: 0,
+        raw: od,
       })
     }
   }

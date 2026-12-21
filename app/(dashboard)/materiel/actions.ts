@@ -392,6 +392,8 @@ export async function addPrestation(fd: FormData) {
   if (error) return { error: error.message }
 
   revalidatePath('/materiel/prestations')
+  revalidatePath('/remboursements')
+  revalidatePath('/remboursements/stock-nature')
   revalidatePath('/facturation')
   revalidatePath('/bilans')
   revalidatePath('/bilans/releve-membre')
@@ -413,6 +415,8 @@ export async function deletePrestation(id: string) {
   if (error) return { error: error.message }
 
   revalidatePath('/materiel/prestations')
+  revalidatePath('/remboursements')
+  revalidatePath('/remboursements/stock-nature')
   revalidatePath('/facturation')
   revalidatePath('/bilans')
   revalidatePath('/bilans/releve-membre')
@@ -719,6 +723,8 @@ export async function updatePrestation(id: string, fd: FormData) {
 
   revalidatePath('/materiel')
   revalidatePath('/materiel/prestations')
+  revalidatePath('/remboursements')
+  revalidatePath('/remboursements/stock-nature')
   revalidatePath('/facturation')
   revalidatePath('/bilans')
   revalidatePath('/bilans/releve-membre')
