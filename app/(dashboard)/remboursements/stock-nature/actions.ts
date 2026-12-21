@@ -334,6 +334,14 @@ export async function getStockNature(campagneId: string) {
     })
   }
 
+  // Index des prestations matériel (part_recolte) pour éviter les doublons avec paiements_clients
+  const prestaPartKeys = new Set<string>()
+  for (const mp of (prestationsMaterielRes.data || []) as any[]) {
+    const dStr = String(mp.date_prestation || '').slice(0, 10)
+    if (mp.client_id) prestaPartKeys.add(`client:${mp.client_id}:${dStr}`)
+    if (mp.membre_id) prestaPartKeys.add(`membre:${mp.membre_id}:${dStr}`)
+  }
+
   // 7. Paiements en nature des clients externes
   for (const pc of (paiementsClientsRes.data || []) as any[]) {
     const motifStr = String(pc.motif || '')
@@ -341,6 +349,13 @@ export async function getStockNature(campagneId: string) {
 
     const rembIdMatch = motifStr.match(/\[REMB_ID:([^\]]+)\]/)
     if (rembIdMatch && rembIdMatch[1] && rembIdsIncluded.has(rembIdMatch[1].trim())) {
+      continue
+    }
+
+    // Éviter le doublon si ce paiement en nature d'origine matériel correspond déjà à une prestation part_recolte
+    const origMatchCheck = motifStr.match(/\[ORIGINE:([^\]]+)\]/)
+    const pcDateStr = String(pc.date_paiement || '').slice(0, 10)
+    if (origMatchCheck?.[1]?.trim() === 'materiel' && pc.client_id && prestaPartKeys.has(`client:${pc.client_id}:${pcDateStr}`)) {
       continue
     }
 

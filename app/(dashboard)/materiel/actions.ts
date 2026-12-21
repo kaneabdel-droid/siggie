@@ -407,12 +407,35 @@ export async function deletePrestation(id: string) {
   if (denied) return denied as never
   const supabase = await createClient()
 
+  // Récupérer la prestation avant suppression pour nettoyer d'éventuels paiements en nature liés
+  const { data: existingPrest } = await supabase
+    .from('materiel_prestations')
+    .select('id, client_id, date_prestation')
+    .eq('id', id)
+    .maybeSingle()
+
   const { error } = await supabase
     .from('materiel_prestations')
     .delete()
     .eq('id', id)
 
   if (error) return { error: error.message }
+
+  if (existingPrest?.client_id && existingPrest?.date_prestation) {
+    try {
+      const { data: pcs } = await supabase
+        .from('paiements_clients')
+        .select('id, motif')
+        .eq('client_id', existingPrest.client_id)
+        .eq('date_paiement', String(existingPrest.date_prestation).slice(0, 10))
+      for (const pc of pcs || []) {
+        const m = String(pc.motif || '')
+        if (m.includes(`[PRESTATION_ID:${id}]`) || (m.includes('[MODE:nature]') && m.includes('[ORIGINE:materiel]'))) {
+          await supabase.from('paiements_clients').delete().eq('id', pc.id)
+        }
+      }
+    } catch (_) {}
+  }
 
   revalidatePath('/materiel/prestations')
   revalidatePath('/remboursements')
@@ -719,6 +742,23 @@ export async function updatePrestation(id: string, fd: FormData) {
   if (error) {
     console.error(error)
     return { error: 'Erreur lors de la modification de la prestation' }
+  }
+
+  // Nettoyer les éventuels anciens paiements en nature [ORIGINE:materiel] qui feraient doublon avec la prestation modifiée
+  if (pointage.valeurs.mode_paiement === 'part_recolte' && pointage.tiersExtras.client_id) {
+    try {
+      const { data: pcs } = await supabase
+        .from('paiements_clients')
+        .select('id, motif')
+        .eq('client_id', pointage.tiersExtras.client_id)
+        .eq('date_paiement', String(pointage.valeurs.date_prestation).slice(0, 10))
+      for (const pc of pcs || []) {
+        const m = String(pc.motif || '')
+        if (m.includes(`[PRESTATION_ID:${id}]`) || (m.includes('[MODE:nature]') && m.includes('[ORIGINE:materiel]'))) {
+          await supabase.from('paiements_clients').delete().eq('id', pc.id)
+        }
+      }
+    } catch (_) {}
   }
 
   revalidatePath('/materiel')
