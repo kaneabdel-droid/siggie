@@ -314,6 +314,22 @@ export default async function DecouvrirSiggiePage({
                   macOS (1 clic)
                 </a>
                 <a
+                  href="/downloads/SIGGIE-Local-Installer-Linux.sh"
+                  download="SIGGIE-Local-Installer-Linux.sh"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-primary bg-surface px-5 py-2.5 text-sm font-bold text-primary hover:bg-primary hover:text-white transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Linux (.sh)
+                </a>
+                <a
+                  href="/downloads/siggie-local-v1.0.0.zip"
+                  download="siggie-local-v1.0.0.zip"
+                  className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface px-5 py-2.5 text-sm font-semibold text-foreground hover:border-primary transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Archive (.zip)
+                </a>
+                <a
                   href="/local-app/index.html"
                   className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-surface px-5 py-2.5 text-sm font-semibold text-foreground hover:border-primary transition-colors"
                 >

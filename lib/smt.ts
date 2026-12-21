@@ -351,32 +351,53 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
     const motif = String(t.motif || '').toLowerCase()
     const piece = String(t.type_piece || '').toLowerCase()
 
+    // Exclure les virements internes entre comptes du GIE des encaissements/décaissements par nature
+    if (piece === 'virement_interne' || motif.includes('virement interne')) continue
+
     if (t.type_transaction === 'entree') {
-      if (motif.includes('vente') || motif.includes('paddy') || motif.includes('oignon')) {
+      if (motif.includes('[doc:vente_stock:') || (motif.includes('vente') && !motif.includes('remboursement'))) {
         recVentes += montant
-      } else if (motif.includes('prestation') || motif.includes('labour') || motif.includes('battage')) {
+      } else if (motif.includes('[doc:prestation:') || motif.includes('prestation') || motif.includes('labour') || motif.includes('battage') || motif.includes('moisson')) {
         recPrestations += montant
-      } else if (piece.includes('remboursement') || motif.includes('remboursement')) {
+      } else if (
+        piece.includes('remboursement') ||
+        motif.includes('remboursement') ||
+        motif.includes('[remboursement:') ||
+        motif.includes('recouvrement') ||
+        motif.includes('règlement facture') ||
+        motif.includes('reglement facture')
+      ) {
         recRemboursements += montant
-      } else if (piece.includes('versement') || motif.includes('déblocage') || motif.includes('emprunt')) {
+      } else if (motif.includes('paddy') || motif.includes('oignon') || motif.includes('récolte') || motif.includes('recolte')) {
+        recVentes += montant
+      } else if (piece.includes('versement') || motif.includes('déblocage') || motif.includes('deblocage') || motif.includes('emprunt')) {
         recDeblocageCredits += montant
       } else {
         recAutres += montant
       }
     } else if (t.type_transaction === 'sortie') {
-      if (piece === 'facture_fournisseur' || motif.includes('intrant') || motif.includes('urée') || motif.includes('engrais') || motif.includes('semence')) {
-        depIntrants += montant
-      } else if (motif.includes('gasoil') || motif.includes('carburant') || motif.includes('essence')) {
+      if (
+        motif.includes('gasoil') ||
+        motif.includes('carburant') ||
+        motif.includes('essence') ||
+        motif.includes('diesel') ||
+        motif.includes('huile') ||
+        motif.includes('lubrifiant') ||
+        motif.includes('mazout') ||
+        motif.includes('graisse')
+      ) {
         depCarburant += montant
-      } else if (motif.includes('senelec') || motif.includes('electricité') || motif.includes('électricité') || motif.includes('pompage')) {
+      } else if (piece === 'facture_fournisseur' || motif.includes('intrant') || motif.includes('urée') || motif.includes('uree') || motif.includes('engrais') || motif.includes('semence')) {
+        depIntrants += montant
+      } else if (motif.includes('senelec') || motif.includes('electricité') || motif.includes('électricité') || motif.includes('electricite') || motif.includes('pompage')) {
         depElectricite += montant
       } else if (motif.includes('faucardage') || motif.includes('drain') || motif.includes('canal') || motif.includes('curage')) {
         depHydraulique += montant
       } else if (motif.includes('entretien') || motif.includes('réparation') || motif.includes('reparation') || motif.includes('pièce') || motif.includes('piece')) {
         depEntretienMateriel += montant
-      } else if (motif.includes('transport') || motif.includes('indemnité') || motif.includes('bureau') || motif.includes('réunion') || motif.includes('frais')) {
+      } else if (motif.includes('transport') || motif.includes('indemnité') || motif.includes('indemnite') || motif.includes('bureau') || motif.includes('réunion') || motif.includes('reunion') || motif.includes('frais')) {
         depFraisGestion += montant
-      } else if (piece === 'remboursement_credit' || motif.includes('remboursement crédit')) {
+      } else if (piece === 'remboursement_credit' || motif.includes('remboursement crédit') || motif.includes('remboursement credit')) {
         depRemboursementCredits += montant
       } else {
         depAutres += montant

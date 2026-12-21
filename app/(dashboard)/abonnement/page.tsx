@@ -239,6 +239,20 @@ export default async function AbonnementPage({
             macOS (1 clic)
           </a>
           <a
+            href="/downloads/SIGGIE-Local-Installer-Linux.sh"
+            download="SIGGIE-Local-Installer-Linux.sh"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-background px-3.5 py-2.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
+          >
+            Linux (.sh)
+          </a>
+          <a
+            href="/downloads/siggie-local-v1.0.0.zip"
+            download="siggie-local-v1.0.0.zip"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-background px-3.5 py-2.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
+          >
+            Archive (.zip)
+          </a>
+          <a
             href="/local-app/index.html"
             className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-background px-3.5 py-2.5 text-xs font-semibold text-foreground hover:border-primary transition-colors"
           >
