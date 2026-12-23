@@ -346,19 +346,50 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
   let depRemboursementCredits = 0
   let depAutres = 0
 
+  const detRecVentes: SMTDetailItem[] = []
+  const detRecPrestations: SMTDetailItem[] = []
+  const detRecRemboursements: SMTDetailItem[] = []
+  const detRecDeblocageCredits: SMTDetailItem[] = []
+  const detRecAutres: SMTDetailItem[] = []
+
+  const detDepIntrants: SMTDetailItem[] = []
+  const detDepCarburant: SMTDetailItem[] = []
+  const detDepElectricite: SMTDetailItem[] = []
+  const detDepHydraulique: SMTDetailItem[] = []
+  const detDepEntretienMateriel: SMTDetailItem[] = []
+  const detDepFraisGestion: SMTDetailItem[] = []
+  const detDepRemboursementCredits: SMTDetailItem[] = []
+  const detDepAutres: SMTDetailItem[] = []
+
+  const compteNomById = new Map((raw.comptes || []).map((c: any) => [c.id, c.nom || 'Compte']))
+  const makeDetail = (t: any, montant: number): SMTDetailItem => {
+    const cleanM = String(t.motif || 'Opération').replace(/\[[^\]]*\]/g, '').trim() || 'Opération'
+    const cNom = t.compte_id ? (compteNomById.get(t.compte_id) || 'Compte') : 'Trésorerie'
+    return {
+      libelle: cleanM,
+      valeur: montant,
+      commentaire: `${String(t.date_transaction || '-').slice(0, 10)} · ${cNom}`,
+    }
+  }
+
   for (const t of tresoDansN) {
     const montant = n(t.montant)
     const motif = String(t.motif || '').toLowerCase()
     const piece = String(t.type_piece || '').toLowerCase()
 
-    // Exclure les virements internes entre comptes du GIE des encaissements/décaissements par nature
+    // Exclure les virements internes et les écritures OD hors trésorerie (compte_id null / type_piece === 'od')
     if (piece === 'virement_interne' || motif.includes('virement interne')) continue
+    if (!t.compte_id || piece === 'od' || motif.includes('[od]')) continue
+
+    const det = makeDetail(t, montant)
 
     if (t.type_transaction === 'entree') {
       if (motif.includes('[doc:vente_stock:') || (motif.includes('vente') && !motif.includes('remboursement'))) {
         recVentes += montant
+        detRecVentes.push(det)
       } else if (motif.includes('[doc:prestation:') || motif.includes('prestation') || motif.includes('labour') || motif.includes('battage') || motif.includes('moisson')) {
         recPrestations += montant
+        detRecPrestations.push(det)
       } else if (
         piece.includes('remboursement') ||
         motif.includes('remboursement') ||
@@ -368,14 +399,19 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
         motif.includes('reglement facture')
       ) {
         recRemboursements += montant
+        detRecRemboursements.push(det)
       } else if (motif.includes('paddy') || motif.includes('oignon') || motif.includes('récolte') || motif.includes('recolte')) {
         recVentes += montant
+        detRecVentes.push(det)
       } else if (piece.includes('versement') || motif.includes('déblocage') || motif.includes('deblocage') || motif.includes('emprunt')) {
         recDeblocageCredits += montant
+        detRecDeblocageCredits.push(det)
       } else {
         recAutres += montant
+        detRecAutres.push(det)
       }
     } else if (t.type_transaction === 'sortie') {
+      const isMatTag = motif.includes('[materiel:') || motif.includes('moissonneuse') || motif.includes('tracteur')
       if (
         motif.includes('gasoil') ||
         motif.includes('carburant') ||
@@ -387,38 +423,82 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
         motif.includes('graisse')
       ) {
         depCarburant += montant
+        detDepCarburant.push(det)
       } else if (piece === 'facture_fournisseur' || motif.includes('intrant') || motif.includes('urée') || motif.includes('uree') || motif.includes('engrais') || motif.includes('semence')) {
         depIntrants += montant
-      } else if (motif.includes('senelec') || motif.includes('electricité') || motif.includes('électricité') || motif.includes('electricite') || motif.includes('pompage')) {
+        detDepIntrants.push(det)
+      } else if ((motif.includes('senelec') && !motif.includes('chèque') && !motif.includes('cheque')) || motif.includes('electricité') || motif.includes('électricité') || motif.includes('electricite') || motif.includes('pompage') || motif.includes('coupure station')) {
         depElectricite += montant
-      } else if (motif.includes('faucardage') || motif.includes('drain') || motif.includes('canal') || motif.includes('curage')) {
+        detDepElectricite.push(det)
+      } else if (motif.includes('faucardage') || motif.includes('drain') || motif.includes('canal') || motif.includes('curage') || motif.includes('entretien pistes') || motif.includes('voies d\'accès')) {
         depHydraulique += montant
-      } else if (motif.includes('entretien') || motif.includes('réparation') || motif.includes('reparation') || motif.includes('pièce') || motif.includes('piece')) {
-        depEntretienMateriel += montant
-      } else if (motif.includes('transport') || motif.includes('indemnité') || motif.includes('indemnite') || motif.includes('bureau') || motif.includes('réunion') || motif.includes('reunion') || motif.includes('frais')) {
+        detDepHydraulique.push(det)
+      } else if (
+        isMatTag ||
+        motif.includes('conducteur') ||
+        motif.includes('conduteur') ||
+        motif.includes('superviseur') ||
+        motif.includes('entretien') ||
+        motif.includes('réparation') ||
+        motif.includes('reparation') ||
+        motif.includes('pièce') ||
+        motif.includes('piece')
+      ) {
+        if (motif.includes('entretien bureau') || motif.includes('table salle')) {
+          depFraisGestion += montant
+          detDepFraisGestion.push(det)
+        } else {
+          depEntretienMateriel += montant
+          detDepEntretienMateriel.push(det)
+        }
+      } else if (
+        motif.includes('transport') ||
+        motif.includes('indemnit') ||
+        motif.includes('bureau') ||
+        motif.includes('réunion') ||
+        motif.includes('reunion') ||
+        motif.includes('frais') ||
+        motif.includes('commun') ||
+        motif.includes('abonnement') ||
+        motif.includes('cotisation') ||
+        motif.includes('cahier') ||
+        motif.includes('ménage') ||
+        motif.includes('menage') ||
+        motif.includes('gardien') ||
+        motif.includes('pompiste') ||
+        motif.includes('motivation') ||
+        motif.includes('appui') ||
+        motif.includes('agios') ||
+        motif.includes('dégagement') ||
+        motif.includes('lutte aviaire') ||
+        motif.includes('location')
+      ) {
         depFraisGestion += montant
+        detDepFraisGestion.push(det)
       } else if (piece === 'remboursement_credit' || motif.includes('remboursement crédit') || motif.includes('remboursement credit')) {
         depRemboursementCredits += montant
+        detDepRemboursementCredits.push(det)
       } else {
         depAutres += montant
+        detDepAutres.push(det)
       }
     }
   }
 
-  if (recVentes > 0) recettesParPoste.push({ libelle: 'Ventes de récoltes & produits', montant: recVentes })
-  if (recPrestations > 0) recettesParPoste.push({ libelle: 'Prestations de services / travaux matériel', montant: recPrestations })
-  if (recRemboursements > 0) recettesParPoste.push({ libelle: 'Remboursements de dettes membres/clients', montant: recRemboursements })
-  if (recDeblocageCredits > 0) recettesParPoste.push({ libelle: 'Déblocage de crédits & emprunts bancaires', montant: recDeblocageCredits })
-  if (recAutres > 0) recettesParPoste.push({ libelle: 'Autres encaissements de trésorerie', montant: recAutres })
+  if (recVentes > 0) recettesParPoste.push({ libelle: 'Ventes de récoltes & produits', montant: recVentes, details: detRecVentes })
+  if (recPrestations > 0) recettesParPoste.push({ libelle: 'Prestations de services / travaux matériel', montant: recPrestations, details: detRecPrestations })
+  if (recRemboursements > 0) recettesParPoste.push({ libelle: 'Remboursements de dettes membres/clients', montant: recRemboursements, details: detRecRemboursements })
+  if (recDeblocageCredits > 0) recettesParPoste.push({ libelle: 'Déblocage de crédits & emprunts bancaires', montant: recDeblocageCredits, details: detRecDeblocageCredits })
+  if (recAutres > 0) recettesParPoste.push({ libelle: 'Autres encaissements de trésorerie', montant: recAutres, details: detRecAutres })
 
-  if (depIntrants > 0) depensesParPoste.push({ libelle: 'Achats & règlements intrants (engrais, semences)', montant: depIntrants })
-  if (depCarburant > 0) depensesParPoste.push({ libelle: 'Carburant et lubrifiants matériel', montant: depCarburant })
-  if (depElectricite > 0) depensesParPoste.push({ libelle: 'Électricité station de pompage & eau', montant: depElectricite })
-  if (depHydraulique > 0) depensesParPoste.push({ libelle: "Entretien réseau d'irrigation & faucardage", montant: depHydraulique })
-  if (depEntretienMateriel > 0) depensesParPoste.push({ libelle: 'Entretien & réparations matériel', montant: depEntretienMateriel })
-  if (depFraisGestion > 0) depensesParPoste.push({ libelle: 'Charges de fonctionnement & indemnités bureau', montant: depFraisGestion })
-  if (depRemboursementCredits > 0) depensesParPoste.push({ libelle: 'Remboursements d\'échéances crédits bancaires', montant: depRemboursementCredits })
-  if (depAutres > 0) depensesParPoste.push({ libelle: 'Autres décaissements d\'exploitation', montant: depAutres })
+  if (depIntrants > 0) depensesParPoste.push({ libelle: 'Achats & règlements intrants (engrais, semences)', montant: depIntrants, details: detDepIntrants })
+  if (depCarburant > 0) depensesParPoste.push({ libelle: 'Carburant et lubrifiants matériel', montant: depCarburant, details: detDepCarburant })
+  if (depElectricite > 0) depensesParPoste.push({ libelle: 'Électricité station de pompage & eau', montant: depElectricite, details: detDepElectricite })
+  if (depHydraulique > 0) depensesParPoste.push({ libelle: "Entretien réseau d'irrigation & faucardage", montant: depHydraulique, details: detDepHydraulique })
+  if (depEntretienMateriel > 0) depensesParPoste.push({ libelle: 'Entretien & réparations matériel', montant: depEntretienMateriel, details: detDepEntretienMateriel })
+  if (depFraisGestion > 0) depensesParPoste.push({ libelle: 'Charges de fonctionnement & indemnités bureau', montant: depFraisGestion, details: detDepFraisGestion })
+  if (depRemboursementCredits > 0) depensesParPoste.push({ libelle: 'Remboursements d\'échéances crédits bancaires', montant: depRemboursementCredits, details: detDepRemboursementCredits })
+  if (depAutres > 0) depensesParPoste.push({ libelle: 'Autres décaissements d\'exploitation', montant: depAutres, details: detDepAutres })
 
   // --------------------------------------------------------------------------
   // 2. STOCKS, CRÉANCES ET DETTES (Pour ajustements SMT et Bilan)
@@ -930,9 +1010,9 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
 
   const depensesAgricolesList: SMTLignePoste[] = [
     { libelle: 'Achats d\'intrants agricoles (semences, engrais, urée)', montant: achatsIntrantsAnnee },
-    { libelle: 'Électricité station de pompage & eau d\'irrigation', montant: electriciteStationN },
-    ...(faucardageHydrauliqueN > 0 ? [{ libelle: 'Faucardage, curage des canaux & réseau d\'irrigation', montant: faucardageHydrauliqueN }] : []),
-    { libelle: 'Charges de fonctionnement, indemnités & gestion coopérative', montant: fraisGestionAgricolesN },
+    { libelle: 'Électricité station de pompage & eau d\'irrigation', montant: electriciteStationN, details: detDepElectricite },
+    ...(faucardageHydrauliqueN > 0 ? [{ libelle: 'Faucardage, curage des canaux & réseau d\'irrigation', montant: faucardageHydrauliqueN, details: detDepHydraulique }] : []),
+    { libelle: 'Charges de fonctionnement, indemnités & gestion coopérative', montant: fraisGestionAgricolesN, details: detDepFraisGestion },
     ...(perteDiffAgricole > 0 ? [{
       libelle: 'Perte différentielle sur ventes de stock en nature (valeur vente < valeur collecte)',
       montant: perteDiffAgricole,

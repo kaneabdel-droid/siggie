@@ -138,40 +138,80 @@ export async function getSuiviBudgetaire(
 
   const nomMaterielParId = new Map((materiels || []).map((m) => [m.id, m.nom]))
 
-  const realiseRecetteMateriel = new Map<string, { total: number; ops: OperationDetail[] }>()
+  function normStr(s?: string | null) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+
+  function matchMaterielLabel(impLibelle: string, matNom: string): boolean {
+    const l = normStr(impLibelle)
+    const m = normStr(matNom)
+    if (!l || !m) return false
+    if (l === m || l.includes(m) || m.includes(l)) return true
+    const lClean = l.replace(/^(depenses|recettes|budget)\s+/i, '').trim()
+    if (lClean && (m.includes(lClean) || lClean.includes(m))) return true
+    return false
+  }
+
+  function matchPoste(impCompte: string, typeOp: string): boolean {
+    const c = normStr(impCompte)
+    const t = normStr(typeOp)
+    if (!c || !t) return false
+    if (c === t || t.includes(c) || c.includes(t)) return true
+    if (c.includes('gardien') && t.includes('gardien')) return true
+    if (c.includes('recolte') && t.includes('recolte')) return true
+    if (c.includes('conducteur') && t.includes('conducteur')) return true
+    if (c.includes('superviseur') && t.includes('superviseur')) return true
+    if (c.includes('huile') && t.includes('huile')) return true
+    if (c.includes('piece') && t.includes('piece')) return true
+    if (c.includes('reparation') && t.includes('reparation')) return true
+    return false
+  }
+
+  type MatOpBucket = { matNom: string; typeOp: string; total: number; ops: OperationDetail[]; matched: boolean }
+  const recetteBuckets: MatOpBucket[] = []
+  const depenseBuckets: MatOpBucket[] = []
+
+  const pushBucket = (list: MatOpBucket[], matNom: string, typeOp: string, mt: number, op: OperationDetail) => {
+    const keyNom = normStr(matNom)
+    const keyType = normStr(typeOp)
+    let b = list.find((x) => normStr(x.matNom) === keyNom && normStr(x.typeOp) === keyType)
+    if (!b) {
+      b = { matNom, typeOp, total: 0, ops: [], matched: false }
+      list.push(b)
+    }
+    b.total += mt
+    b.ops.push(op)
+  }
+
   for (const p of prestations || []) {
-    const nom = nomMaterielParId.get(p.materiel_id)
-    if (!nom) continue
-    const cle = cleMateriel(nom, p.type_prestation)
+    const nom = nomMaterielParId.get(p.materiel_id) || 'Matériel'
+    const typeOp = p.type_prestation || 'Prestation'
     const mt = Number(p.montant_facture) || 0
-    const entry = realiseRecetteMateriel.get(cle) || { total: 0, ops: [] }
-    entry.total += mt
-    entry.ops.push({
+    pushBucket(recetteBuckets, nom, typeOp, mt, {
       id: `prest-${p.id}`,
       journal: `Prestations Matériel (${nom})`,
       date: p.date_prestation || '',
-      intitule: `${p.type_prestation || 'Prestation'}${p.client_nom ? ` — ${p.client_nom}` : ''}`,
+      intitule: `${typeOp}${p.client_nom ? ` — ${p.client_nom}` : ''}`,
       montant: mt,
     })
-    realiseRecetteMateriel.set(cle, entry)
   }
 
-  const realiseDepenseMateriel = new Map<string, { total: number; ops: OperationDetail[] }>()
   for (const c of consommations || []) {
-    const nom = nomMaterielParId.get(c.materiel_id)
-    if (!nom) continue
-    const cle = cleMateriel(nom, c.type_consommation)
+    const nom = nomMaterielParId.get(c.materiel_id) || 'Matériel'
+    const typeOp = c.type_consommation || 'Consommation'
     const mt = Number(c.montant_total) || 0
-    const entry = realiseDepenseMateriel.get(cle) || { total: 0, ops: [] }
-    entry.total += mt
-    entry.ops.push({
+    pushBucket(depenseBuckets, nom, typeOp, mt, {
       id: `conso-${c.id}`,
       journal: `Consommations Matériel (${nom})`,
       date: c.date_consommation || '',
-      intitule: `${c.type_consommation || 'Consommation'}${c.fournisseur ? ` — ${c.fournisseur}` : ''}${c.reference_piece ? ` (Réf: ${c.reference_piece})` : ''}`,
+      intitule: `${typeOp}${c.fournisseur ? ` — ${c.fournisseur}` : ''}${c.reference_piece ? ` (Réf: ${c.reference_piece})` : ''}`,
       montant: mt,
     })
-    realiseDepenseMateriel.set(cle, entry)
   }
 
   function buildLigne(imp: { id: string; libelle: string; compte: string; categorie: string; nature: string }): Ligne | null {
@@ -180,10 +220,14 @@ export async function getSuiviBudgetaire(
     let operations: OperationDetail[] = []
 
     if (imp.categorie === 'materiel') {
-      const cle = cleMateriel(imp.libelle, imp.compte)
-      const entry = imp.nature === 'recette' ? realiseRecetteMateriel.get(cle) : realiseDepenseMateriel.get(cle)
-      realise = entry?.total || 0
-      operations = entry?.ops || []
+      const buckets = imp.nature === 'recette' ? recetteBuckets : depenseBuckets
+      for (const b of buckets) {
+        if (!b.matched && matchMaterielLabel(imp.libelle, b.matNom) && matchPoste(imp.compte, b.typeOp)) {
+          b.matched = true
+          realise += b.total
+          operations.push(...b.ops)
+        }
+      }
     } else {
       const entry = txOpsParImputation.get(imp.id)
       const netSortie = entry?.netSortie || 0
@@ -252,17 +296,54 @@ export async function getSuiviBudgetaire(
   }
 
   function buildCategorie(categorie: 'exploitation' | 'materiel') {
-    const selectedMatNom = hasMatFilter ? (materiels || []).find((m: any) => m.id === materielId)?.nom?.trim().toLowerCase() : ''
+    const selectedMatNom = hasMatFilter ? (materiels || []).find((m: any) => m.id === materielId)?.nom || '' : ''
     const rawLignes = (imputations || [])
       .filter((imp) => {
         if (imp.categorie !== categorie) return false
         if (categorie === 'materiel' && hasMatFilter && selectedMatNom) {
-          return String(imp.libelle || '').trim().toLowerCase() === selectedMatNom
+          return matchMaterielLabel(imp.libelle, selectedMatNom)
         }
         return true
       })
       .map(buildLigne)
       .filter((l): l is Ligne => l !== null)
+
+    if (categorie === 'materiel') {
+      for (const b of recetteBuckets) {
+        if (!b.matched && b.total > 0) {
+          b.matched = true
+          rawLignes.push({
+            imputation_id: `mat-unmatched-rec-${normStr(b.matNom)}-${normStr(b.typeOp)}`,
+            libelle: `Recettes ${b.matNom}`,
+            compte: b.typeOp,
+            categorie: 'materiel',
+            nature: 'recette',
+            prevu: 0,
+            realise: b.total,
+            ecart: b.total,
+            taux: null,
+            operations: b.ops,
+          })
+        }
+      }
+      for (const b of depenseBuckets) {
+        if (!b.matched && b.total > 0) {
+          b.matched = true
+          rawLignes.push({
+            imputation_id: `mat-unmatched-dep-${normStr(b.matNom)}-${normStr(b.typeOp)}`,
+            libelle: `Dépenses ${b.matNom}`,
+            compte: b.typeOp,
+            categorie: 'materiel',
+            nature: 'depense',
+            prevu: 0,
+            realise: b.total,
+            ecart: -b.total,
+            taux: null,
+            operations: b.ops,
+          })
+        }
+      }
+    }
 
     const lignesCategorie = categorie === 'materiel' ? regroupMaterielLignes(rawLignes) : rawLignes
 

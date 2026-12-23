@@ -964,8 +964,16 @@ export default function SMTClient({
               </div>
               <ul className="divide-y divide-surface-border text-sm">
                 {data.fluxTresorerie.recettesParPoste.map((r, i) => (
-                  <li key={i} className="px-4 py-2.5 flex justify-between items-center hover:bg-background/40">
-                    <span className="text-foreground">{r.libelle}</span>
+                  <li
+                    key={i}
+                    onClick={() => setSelectedLigneDetail(r)}
+                    className="px-4 py-2.5 flex justify-between items-center hover:bg-background/60 cursor-pointer transition-colors"
+                    title="Cliquer pour voir le détail des opérations"
+                  >
+                    <span className="text-foreground flex items-center gap-1.5">
+                      <span>{r.libelle}</span>
+                      <Info className="w-3.5 h-3.5 text-primary/60 shrink-0" />
+                    </span>
                     <span className="font-medium text-success tabular-nums">+{fmt(r.montant)}</span>
                   </li>
                 ))}
@@ -989,8 +997,16 @@ export default function SMTClient({
               </div>
               <ul className="divide-y divide-surface-border text-sm">
                 {data.fluxTresorerie.depensesParPoste.map((d, i) => (
-                  <li key={i} className="px-4 py-2.5 flex justify-between items-center hover:bg-background/40">
-                    <span className="text-foreground">{d.libelle}</span>
+                  <li
+                    key={i}
+                    onClick={() => setSelectedLigneDetail(d)}
+                    className="px-4 py-2.5 flex justify-between items-center hover:bg-background/60 cursor-pointer transition-colors"
+                    title="Cliquer pour voir le détail des opérations"
+                  >
+                    <span className="text-foreground flex items-center gap-1.5">
+                      <span>{d.libelle}</span>
+                      <Info className="w-3.5 h-3.5 text-primary/60 shrink-0" />
+                    </span>
                     <span className="font-medium text-danger tabular-nums">-{fmt(d.montant)}</span>
                   </li>
                 ))}
