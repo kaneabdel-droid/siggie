@@ -422,11 +422,10 @@ export default function AddTransactionModal({
 
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <label
-                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                                    modeRemboursement === 'total'
+                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${modeRemboursement === 'total'
                                       ? 'border-primary bg-primary/15 ring-1 ring-primary/40 shadow-xs'
                                       : 'border-surface-border bg-background hover:bg-surface'
-                                  }`}
+                                    }`}
                                 >
                                   <input
                                     type="radio"
@@ -449,11 +448,10 @@ export default function AddTransactionModal({
                                 </label>
 
                                 <label
-                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
-                                    modeRemboursement === 'partiel'
+                                  className={`flex items-start gap-2.5 p-3 rounded-xl border text-xs cursor-pointer transition-all ${modeRemboursement === 'partiel'
                                       ? 'border-primary bg-primary/15 ring-1 ring-primary/40 shadow-xs'
                                       : 'border-surface-border bg-background hover:bg-surface'
-                                  }`}
+                                    }`}
                                 >
                                   <input
                                     type="radio"
@@ -501,9 +499,8 @@ export default function AddTransactionModal({
                                         <span className="font-mono font-bold">{mRemb.toLocaleString()} FCFA</span>
                                       </div>
                                       <div
-                                        className={`flex justify-between font-semibold ${
-                                          reliquat >= 0 ? 'text-emerald-600' : 'text-danger'
-                                        }`}
+                                        className={`flex justify-between font-semibold ${reliquat >= 0 ? 'text-emerald-600' : 'text-danger'
+                                          }`}
                                       >
                                         <span>Reliquat au crédit du compte membre :</span>
                                         <span className="font-mono font-bold">
@@ -606,46 +603,6 @@ export default function AddTransactionModal({
                       className="block w-full rounded-md border border-surface-border bg-background px-3 py-2 text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm"
                     />
                   </div>
-                )}
-              </div>
-
-              {/* Répartition / Affectation Matériel */}
-              <div className={`rounded-xl border p-3.5 space-y-2 ${isCaisseMat ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-surface-border bg-background/30'}`}>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="materiel_id" className="block text-sm font-semibold text-foreground flex items-center gap-1.5">
-                    <Truck className="w-4 h-4 text-primary" />
-                    <span>Affectation Matériel {isCaisseMat ? '(Recommandé pour la Caisse Matériel)' : '(Optionnel)'}</span>
-                  </label>
-                  {isCaisseMat && (
-                    <span className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                      Caisse Matériel
-                    </span>
-                  )}
-                </div>
-
-                <select
-                  id="materiel_id"
-                  name="materiel_id"
-                  value={selectedMaterielId}
-                  onChange={(e) => setSelectedMaterielId(e.target.value)}
-                  className="block w-full rounded-md border border-surface-border bg-background px-3 py-2 text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm font-medium"
-                >
-                  <option value="">-- Aucun matériel spécifique --</option>
-                  {materiels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      🚜 {m.nom} {m.type_materiel ? `(${m.type_materiel})` : ''}
-                    </option>
-                  ))}
-                </select>
-
-                {materiels.length === 0 ? (
-                  <p className="text-xs text-amber-600 bg-amber-500/10 p-2 rounded-lg border border-amber-500/20">
-                    Aucun matériel enregistré pour le moment. Vous pouvez enregistrer vos engins dans le menu <strong>Matériel → Inventaire</strong>.
-                  </p>
-                ) : (
-                  <p className="text-xs text-foreground-muted">
-                    Affecte cette recette ou dépense à un engin pour le calcul de la rentabilité et le suivi de la répartition dans le journal.
-                  </p>
                 )}
               </div>
 

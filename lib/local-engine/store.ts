@@ -13,6 +13,11 @@ export type LocalDatabase = {
     lastPushAt?: string
     organizationName?: string
     userEmail?: string
+    saasOrigin?: string
+    autoSyncEnabled?: boolean
+    syncCreds?: string
+    accountDisabled?: boolean
+    disabledReason?: string
   }
   tables: Record<string, Record<string, any>[]>
 }

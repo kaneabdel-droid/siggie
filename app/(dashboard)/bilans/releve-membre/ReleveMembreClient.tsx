@@ -8,6 +8,7 @@ import PrintSectionButton from '@/components/PrintSectionButton'
 import { useUnite } from '@/components/DeviseProvider'
 import DownloadPdfButton from '@/app/(dashboard)/facturation/DownloadPdfButton'
 import FactureWhatsAppModal from '@/app/(dashboard)/facturation/FactureWhatsAppModal'
+import ResizablePanel from '@/components/ResizablePanel'
 
 export default function ReleveMembreClient({
   membres,
@@ -156,6 +157,7 @@ export default function ReleveMembreClient({
   }
 
   return (
+    <ResizablePanel>
     <div className="space-y-6">
       <div className="mb-2">
         <h3 className="text-base font-semibold leading-6 text-foreground">{t.title}</h3>
@@ -442,5 +444,6 @@ export default function ReleveMembreClient({
         </div>
       )}
     </div>
+    </ResizablePanel>
   )
 }

@@ -111,7 +111,29 @@ export default function ClientLayout({
           regs.forEach((r) => r.unregister().catch(() => {}))
         }).catch(() => {})
       }
-      return
+
+      const runAutoSync = async () => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return
+        try {
+          const res = await fetch('/api/local-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'auto-sync' }),
+          })
+          const data = await res.json().catch(() => null)
+          if (res.status === 403 || data?.disabled) {
+            window.location.reload()
+          }
+        } catch {}
+      }
+
+      runAutoSync()
+      const timer = setInterval(runAutoSync, 90_000)
+      window.addEventListener('online', runAutoSync)
+      return () => {
+        clearInterval(timer)
+        window.removeEventListener('online', runAutoSync)
+      }
     }
 
     // S'assurer que le cookie hors-ligne est actif pour le Service Worker

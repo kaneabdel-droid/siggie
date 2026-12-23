@@ -5,7 +5,8 @@
 
 export interface DoublonCheckParams {
   gieId: string
-  membreId: string | null
+  membreId?: string | null
+  clientId?: string | null
   montant: number
   datePaiement?: string | null
   referencePiece?: string | null
@@ -24,17 +25,22 @@ export async function findDoublonRemboursement(
   supabase: any,
   params: DoublonCheckParams
 ): Promise<DoublonResult> {
-  if (!params.membreId || !params.montant || params.montant <= 0) {
+  if ((!params.membreId && !params.clientId) || !params.montant || params.montant <= 0) {
     return { isDoublon: false }
   }
 
-  // Requête des remboursements existants pour ce membre avec le montant identique
+  // Requête des remboursements existants pour ce tiers (membre ou client) avec le montant identique
   let query = supabase
     .from('remboursements')
     .select('id, date_paiement, reference_piece, facture_id, montant_fcfa, created_at, factures(id, campagne_id)')
     .eq('gie_id', params.gieId)
-    .eq('membre_id', params.membreId)
     .eq('montant_fcfa', params.montant)
+
+  if (params.membreId) {
+    query = query.eq('membre_id', params.membreId)
+  } else if (params.clientId) {
+    query = query.eq('client_id', params.clientId)
+  }
 
   if (params.excludeRemboursementId) {
     query = query.neq('id', params.excludeRemboursementId)
@@ -96,5 +102,47 @@ export async function findDoublonRemboursement(
     }
   }
 
+  return { isDoublon: false }
+}
+
+export async function findDoublonTransaction(
+  supabase: any,
+  params: {
+    gieId: string
+    montant: number
+    dateTransaction?: string | null
+    referencePiece?: string | null
+    tiersNom?: string | null
+  }
+): Promise<DoublonResult> {
+  const cleanRef = params.referencePiece ? params.referencePiece.trim().toLowerCase() : ''
+  const cleanDate = params.dateTransaction ? params.dateTransaction.slice(0, 10) : ''
+  const cleanTiers = params.tiersNom ? params.tiersNom.trim().toLowerCase() : ''
+  if (!params.montant || params.montant <= 0 || !cleanDate || !cleanRef || !cleanTiers) {
+    return { isDoublon: false }
+  }
+
+  const { data: candidates } = await supabase
+    .from('transactions')
+    .select('id, montant, date_transaction, motif')
+    .eq('gie_id', params.gieId)
+    .eq('montant', params.montant)
+
+  for (const t of candidates || []) {
+    const tDate = t.date_transaction ? String(t.date_transaction).slice(0, 10) : ''
+    if (tDate !== cleanDate) continue
+    const m = String(t.motif || '').toLowerCase()
+    const refMatch = m.match(/\[ref:([^\]]+)\]/)
+    const tiersMatch = m.match(/\[tiers:([^\]]+)\]/)
+    const tRef = refMatch ? refMatch[1].trim() : ''
+    const tTiers = tiersMatch ? tiersMatch[1].trim() : ''
+    if (tRef === cleanRef && (tTiers === cleanTiers || m.includes(cleanTiers))) {
+      return {
+        isDoublon: true,
+        existingId: t.id,
+        reason: `Même montant (${params.montant.toLocaleString('fr-FR')} FCFA), même date (${cleanDate}), même référence (${params.referencePiece}) et même tiers (${params.tiersNom})`,
+      }
+    }
+  }
   return { isDoublon: false }
 }

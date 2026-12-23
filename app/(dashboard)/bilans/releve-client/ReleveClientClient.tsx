@@ -14,6 +14,7 @@ import { useUnite } from '@/components/DeviseProvider'
 import DownloadPdfButton from '@/app/(dashboard)/facturation/DownloadPdfButton'
 import FactureWhatsAppModal from '@/app/(dashboard)/facturation/FactureWhatsAppModal'
 import FicheClientModal from '@/components/FicheClientModal'
+import ResizablePanel from '@/components/ResizablePanel'
 
 type Client = { id: string; nom: string; telephone: string | null; solde_initial?: number; code_client?: string }
 
@@ -183,6 +184,7 @@ export default function ReleveClientClient({
   }, [journal, typeFilter, searchTerm])
 
   return (
+    <ResizablePanel>
     <div className="space-y-6">
       <div className="mb-2">
         <h3 className="text-base font-semibold leading-6 text-foreground">{t.title || "Grand Livre / Relevé Client"}</h3>
@@ -503,5 +505,6 @@ export default function ReleveClientClient({
         </div>
       )}
     </div>
+    </ResizablePanel>
   )
 }

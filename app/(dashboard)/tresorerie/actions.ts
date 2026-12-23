@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { requirePermission } from '@/utils/supabase/permissions'
-import { findDoublonRemboursement } from '@/lib/anti-doublons'
+import { findDoublonRemboursement, findDoublonTransaction } from '@/lib/anti-doublons'
 import { getCreditType } from '@/lib/credits-types'
 
 export async function getComptes() {
@@ -228,6 +228,20 @@ export async function addTransaction(data: {
     safeMotif = `${safeMotif} [MATERIEL:${data.materiel_nom.trim()}]`
   }
 
+  // Contrôle anti-doublon global (même montant + même date + même référence + même tiers)
+  const txDoublon = await findDoublonTransaction(supabase, {
+    gieId: userData.gie_id,
+    montant: Number(data.montant || 0),
+    dateTransaction: dateTx,
+    referencePiece: data.reference_piece?.trim() || null,
+    tiersNom: data.tiers_nom?.trim() || null,
+  })
+  if (txDoublon.isDoublon) {
+    return {
+      error: `Déjà enregistré : risque de doublon (${txDoublon.reason}).`,
+    }
+  }
+
   // Traitement automatique du versement membre : Remboursement vs Crédit compte membre
   if (data.type_transaction === 'entree' && data.tiers_type === 'membre') {
     const montantTotal = Number(data.montant || 0)
@@ -272,7 +286,7 @@ export async function addTransaction(data: {
 
         if (doublon.isDoublon) {
           return {
-            error: `Doublon évité : ce remboursement (${numRemb.toLocaleString('fr-FR')} FCFA) a déjà été enregistré (${doublon.reason}). Opération annulée pour éviter un double enregistrement.`
+            error: `Déjà enregistré : risque de doublon (${doublon.reason}).`
           }
         }
 
@@ -585,7 +599,7 @@ export async function deleteTransaction(id: string) {
       .from('paiements_clients')
       .delete()
       .ilike('motif', `%[TX_ID:${id}]%`)
-  } catch (_) {}
+  } catch (_) { }
 
   // 3. Synchronisation suppression : régulariser et supprimer le remboursement membre lié si existant
   if (tx && String(tx.motif || '').includes('[REMBOURSEMENT:')) {

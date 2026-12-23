@@ -92,14 +92,65 @@ export default function RentabiliteClient({
     }
 
     const excedentExploitation = totalRecettes - totalDepenses
-    const interetsCredit =
-      matId === 'ALL'
-        ? materiels.reduce((s, m) => s + Number(m.interet_annuel_credit || 0), 0)
-        : Number(matObj?.interet_annuel_credit || 0)
-    const amortissement =
-      matId === 'ALL'
-        ? materiels.reduce((s, m) => s + Number(m.amortissement_annuel || 0), 0)
-        : Number(matObj?.amortissement_annuel || 0)
+
+    // Calcul au prorata de la période sélectionnée (dates ou campagne) pour amortissement & intérêts
+    const activeCamp = selectedCampagneId !== 'all' ? campagnes.find((c) => c.id === selectedCampagneId) : null
+    const rawStart = dateDebut || activeCamp?.date_debut || ''
+    const rawEnd = dateFin || activeCamp?.date_fin || ''
+    const hasPeriodFilter = Boolean(rawStart || rawEnd)
+
+    const calcForMat = (m: any) => {
+      const annualAmort = Number(m?.amortissement_annuel || 0)
+      const annualInt = Number(m?.interet_annuel_credit || 0)
+      if (!hasPeriodFilter) {
+        return { amort: annualAmort, interet: annualInt }
+      }
+      const pStartMs = rawStart ? new Date(rawStart).getTime() : Date.UTC(new Date().getFullYear(), 0, 1)
+      const pEndMs = rawEnd ? new Date(rawEnd).getTime() + 86400000 - 1 : Date.UTC(new Date().getFullYear(), 11, 31, 23, 59, 59)
+      if (Number.isNaN(pStartMs) || Number.isNaN(pEndMs) || pEndMs < pStartMs) {
+        return { amort: annualAmort, interet: annualInt }
+      }
+
+      // Prorata amortissement sur la durée de vie économique à partir de date_acquisition
+      let amort = 0
+      if (annualAmort > 0) {
+        const acqMs = m?.date_acquisition ? new Date(m.date_acquisition).getTime() : pStartMs
+        const lifeYears = Number(m?.duree_vie_economique || 5)
+        const lifeEndMs = acqMs + lifeYears * 365.25 * 86400000
+        const ovStart = Math.max(pStartMs, acqMs)
+        const ovEnd = Math.min(pEndMs, lifeEndMs)
+        if (ovEnd > ovStart) {
+          const days = (ovEnd - ovStart) / 86400000
+          amort = annualAmort * (days / 365.25)
+        }
+      }
+
+      // Prorata intérêts sur la période
+      let interet = 0
+      if (annualInt > 0) {
+        const acqMs = m?.date_acquisition ? new Date(m.date_acquisition).getTime() : pStartMs
+        const ovStart = Math.max(pStartMs, acqMs)
+        if (pEndMs > ovStart) {
+          const days = (pEndMs - ovStart) / 86400000
+          interet = annualInt * (days / 365.25)
+        }
+      }
+      return { amort, interet }
+    }
+
+    let interetsCredit = 0
+    let amortissement = 0
+    if (matId === 'ALL') {
+      for (const m of materiels) {
+        const r = calcForMat(m)
+        amortissement += r.amort
+        interetsCredit += r.interet
+      }
+    } else {
+      const r = calcForMat(matObj)
+      amortissement = r.amort
+      interetsCredit = r.interet
+    }
     const resultat = excedentExploitation - interetsCredit - amortissement
 
     return {

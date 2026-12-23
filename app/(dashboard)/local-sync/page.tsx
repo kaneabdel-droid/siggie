@@ -154,6 +154,41 @@ export default function LocalSyncPage() {
           </button>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-background/60 px-4 py-3 text-xs">
+          <div>
+            <p className="font-semibold text-foreground">
+              Sauvegarde Cloud automatique &amp; continue :{' '}
+              <span className={status?.saasMeta?.autoSyncEnabled ? 'text-success' : 'text-foreground-muted'}>
+                {status?.saasMeta?.autoSyncEnabled ? 'Activée' : 'Inactive (connectez-vous ci-dessus pour activer)'}
+              </span>
+            </p>
+            {status?.saasMeta?.lastPushAt && (
+              <p className="text-foreground-muted mt-0.5">
+                Dernière sauvegarde Cloud : {new Date(status.saasMeta.lastPushAt).toLocaleString('fr-FR')}
+              </p>
+            )}
+          </div>
+          {status?.saasMeta?.userEmail && (
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch('/api/local-sync', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'toggle-auto-sync',
+                    enabled: !status?.saasMeta?.autoSyncEnabled,
+                  }),
+                })
+                await loadStatus()
+              }}
+              className="rounded-md border border-surface-border bg-surface px-3 py-1.5 font-semibold text-foreground hover:bg-background"
+            >
+              {status?.saasMeta?.autoSyncEnabled ? 'Désactiver Auto-Sync' : 'Activer Auto-Sync'}
+            </button>
+          )}
+        </div>
+
         {msg && (
           <p className="text-sm text-emerald-600 font-medium flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> {msg}

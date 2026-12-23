@@ -317,6 +317,11 @@ async function lirePointage(fd: FormData, supabase: Awaited<ReturnType<typeof cr
   const date_prestation = texte(fd, 'date_prestation')
   if (!materiel_id || !type_prestation || !date_prestation) return { error: t.required }
 
+  const part_quantite =
+    mode_paiement === 'part_recolte' && quantite_obtenue !== null && taux_part !== null
+      ? Math.round(quantite_obtenue * taux_part) / 100
+      : null
+
   return {
     valeurs: {
       materiel_id,
@@ -338,6 +343,7 @@ async function lirePointage(fd: FormData, supabase: Awaited<ReturnType<typeof cr
       unite_obtenue: quantite_obtenue !== null ? texte(fd, 'unite_obtenue') ?? 'sac' : null,
       mode_paiement,
       taux_part,
+      part_quantite,
       prix_unitaire_part,
       montant_facture,
     },
@@ -377,13 +383,14 @@ export async function addPrestation(fd: FormData) {
       pointe_par: user.id,
     })
 
-  // Fallback si la migration 56 n'est pas encore appliquée sur la base distante
-  if (error && /tiers_type|membre_id|client_id|column/i.test(error.message)) {
+  // Fallback si la migration 56 n'est pas encore appliquée sur la base distante ou part_quantite générée
+  if (error && /tiers_type|membre_id|client_id|part_quantite|generated|column/i.test(error.message)) {
+    const { part_quantite: _pq, ...valeursSansPart } = pointage.valeurs as any
     const retry = await supabase
       .from('materiel_prestations')
       .insert({
         gie_id: userData.gie_id,
-        ...pointage.valeurs,
+        ...valeursSansPart,
         pointe_par: user.id,
       })
     error = retry.error
@@ -434,7 +441,7 @@ export async function deletePrestation(id: string) {
           await supabase.from('paiements_clients').delete().eq('id', pc.id)
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   revalidatePath('/materiel/prestations')
@@ -731,10 +738,11 @@ export async function updatePrestation(id: string, fd: FormData) {
     .update({ ...pointage.valeurs, ...pointage.tiersExtras })
     .eq('id', id)
 
-  if (error && /tiers_type|membre_id|client_id|column/i.test(error.message)) {
+  if (error && /tiers_type|membre_id|client_id|part_quantite|generated|column/i.test(error.message)) {
+    const { part_quantite: _pq, ...valeursSansPart } = pointage.valeurs as any
     const retry = await supabase
       .from('materiel_prestations')
-      .update(pointage.valeurs)
+      .update(valeursSansPart)
       .eq('id', id)
     error = retry.error
   }
@@ -758,7 +766,7 @@ export async function updatePrestation(id: string, fd: FormData) {
           await supabase.from('paiements_clients').delete().eq('id', pc.id)
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
 
   revalidatePath('/materiel')

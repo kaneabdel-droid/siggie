@@ -343,7 +343,7 @@
     }
   },
   "tresorerie": {
-    "title": "Trésorerie & OD",
+    "title": "Trésorerie",
     "desc": "Gérez vos comptes en banque, votre caisse, et rapprochez vos crédits de campagne.",
     "tabs": {
       "comptes": "Comptes (Soldes)",

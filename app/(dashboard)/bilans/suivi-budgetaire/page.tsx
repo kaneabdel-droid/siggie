@@ -42,10 +42,16 @@ export default async function SuiviBudgetairePage() {
   const dict = await getDictionary(locale)
   const t = dict.suivi_budgetaire
 
-  const { data: campagnes } = await supabase
-    .from('campagnes')
-    .select('id, nom, statut')
-    .order('date_debut', { ascending: false })
+  const [{ data: campagnes }, { data: materiels }] = await Promise.all([
+    supabase
+      .from('campagnes')
+      .select('id, nom, statut')
+      .order('date_debut', { ascending: false }),
+    supabase
+      .from('materiels')
+      .select('id, nom')
+      .order('nom', { ascending: true }),
+  ])
 
   const campagneEnCours = (campagnes || []).find((c) => c.statut === 'en_cours')
   const defaultCampagneId = campagneEnCours?.id || campagnes?.[0]?.id || ''
@@ -64,7 +70,13 @@ export default async function SuiviBudgetairePage() {
           {t.no_campaigns}
         </div>
       ) : (
-        <SuiviBudgetaireClient campagnes={campagnes} defaultCampagneId={defaultCampagneId} dict={dict} gieName={tenant?.gieName || 'Mon GIE'} />
+        <SuiviBudgetaireClient
+          campagnes={campagnes}
+          materiels={materiels || []}
+          defaultCampagneId={defaultCampagneId}
+          dict={dict}
+          gieName={tenant?.gieName || 'Mon GIE'}
+        />
       )}
     </div>
   )

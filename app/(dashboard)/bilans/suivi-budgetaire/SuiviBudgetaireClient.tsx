@@ -191,17 +191,20 @@ function GroupeTable({
 
 export default function SuiviBudgetaireClient({
   campagnes,
+  materiels = [],
   defaultCampagneId,
   dict,
   gieName,
 }: {
   campagnes: { id: string; nom: string; statut: string }[]
+  materiels?: { id: string; nom: string }[]
   defaultCampagneId: string
   dict: any
   gieName: string
 }) {
   const unite = useUnite()
   const [selectedCampagne, setSelectedCampagne] = useState(defaultCampagneId || 'all')
+  const [selectedMaterielId, setSelectedMaterielId] = useState<string>('all')
   const [dateDebut, setDateDebut] = useState('')
   const [dateFin, setDateFin] = useState('')
   const [activeTab, setActiveTab] = useState<Tab>('exploitation')
@@ -213,7 +216,12 @@ export default function SuiviBudgetaireClient({
 
   const fetchData = useCallback(async () => {
     setLoading(true)
-    const res = await getSuiviBudgetaire(selectedCampagne, dateDebut || undefined, dateFin || undefined)
+    const res = await getSuiviBudgetaire(
+      selectedCampagne,
+      dateDebut || undefined,
+      dateFin || undefined,
+      activeTab === 'materiel' ? selectedMaterielId : 'all'
+    )
     setLoading(false)
     if (res?.error) {
       setError(res.error)
@@ -222,7 +230,7 @@ export default function SuiviBudgetaireClient({
       setError('')
       setData(res as SuiviData)
     }
-  }, [selectedCampagne, dateDebut, dateFin])
+  }, [selectedCampagne, dateDebut, dateFin, activeTab, selectedMaterielId])
 
   useEffect(() => {
     fetchData()
@@ -271,6 +279,24 @@ export default function SuiviBudgetaireClient({
               ))}
             </select>
           </div>
+          {activeTab === 'materiel' && materiels.length > 0 && (
+            <div className="min-w-[180px] flex-1">
+              <label htmlFor="materiel-filter" className="block text-xs font-medium text-foreground-muted mb-1">
+                Matériel
+              </label>
+              <select
+                id="materiel-filter"
+                value={selectedMaterielId}
+                onChange={(e) => setSelectedMaterielId(e.target.value)}
+                className="block w-full rounded-md border border-surface-border bg-background px-3 py-2 text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary text-xs sm:text-sm"
+              >
+                <option value="all">Tous les matériels</option>
+                {materiels.map((m) => (
+                  <option key={m.id} value={m.id}>{m.nom}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-medium text-foreground-muted mb-1">Période du</label>
             <input
@@ -289,11 +315,12 @@ export default function SuiviBudgetaireClient({
               className="rounded-md border border-surface-border bg-background px-3 py-2 text-xs sm:text-sm text-foreground"
             />
           </div>
-          {(dateDebut || dateFin || selectedCampagne !== (defaultCampagneId || 'all')) && (
+          {(dateDebut || dateFin || selectedCampagne !== (defaultCampagneId || 'all') || selectedMaterielId !== 'all') && (
             <button
               type="button"
               onClick={() => {
                 setSelectedCampagne(defaultCampagneId || 'all')
+                setSelectedMaterielId('all')
                 setDateDebut('')
                 setDateFin('')
               }}
@@ -313,11 +340,10 @@ export default function SuiviBudgetaireClient({
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              className={`rounded-md px-3 py-2 text-sm font-medium border transition-colors ${
-                activeTab === tab
+              className={`rounded-md px-3 py-2 text-sm font-medium border transition-colors ${activeTab === tab
                   ? 'bg-primary text-white border-primary'
                   : 'bg-surface text-foreground-muted hover:text-foreground border-surface-border'
-              }`}
+                }`}
             >
               {t.tabs[tab]}
             </button>

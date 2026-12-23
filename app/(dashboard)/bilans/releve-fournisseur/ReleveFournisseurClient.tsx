@@ -6,6 +6,7 @@ import { getReleveFournisseur, FournisseurSummary, MouvementFournisseur } from '
 import AddFournisseurModal from './AddFournisseurModal'
 import AddPaiementFournisseurModal from './AddPaiementFournisseurModal'
 import EditSoldeInitialFournisseurModal from './EditSoldeInitialFournisseurModal'
+import ResizablePanel from '@/components/ResizablePanel'
 import PrintSectionButton from '@/components/PrintSectionButton'
 import { useUnite } from '@/components/DeviseProvider'
 import {
@@ -136,6 +137,7 @@ export default function ReleveFournisseurClient({
     val.toLocaleString(dateLocale, { maximumFractionDigits: 0 })
 
   return (
+    <ResizablePanel>
     <div className="space-y-6">
       {/* En-tête */}
       <div className="sm:flex sm:items-center sm:justify-between sm:gap-4">
@@ -497,6 +499,7 @@ export default function ReleveFournisseurClient({
         </div>
       )}
     </div>
+    </ResizablePanel>
   )
 }
 

@@ -37,14 +37,14 @@ export async function getGlobalStats() {
     supabase.from('credits').select('id, montant_accorde, statut'),
     // 4. Rentabilité Matériel
     supabase.from('materiels').select('id, valeur_acquisition, duree_vie_economique, date_acquisition'),
-    supabase.from('materiel_prestations').select('montant_facture'),
+    supabase.from('materiel_prestations').select('montant_facture, mode_paiement, quantite_obtenue, taux_part, prix_unitaire_part, client_id, date_prestation'),
     supabase.from('materiel_consommations').select('montant_total'),
-    // 5. Stocks (Intrants & Remboursements en Nature)
+    // 5. Stocks (Intrants & Remboursements en Nature - Exploitation + Matériel)
     supabase.from('intrants').select('nom, type_intrant, quantite_stock, prix_unitaire'),
     supabase.from('remboursements').select('id, montant_fcfa, quantite_nature, type_remboursement, produit_nature, facture_id'),
-    supabase.from('paiements_clients').select('id, montant, motif'),
+    supabase.from('paiements_clients').select('id, client_id, date_paiement, montant, motif'),
     supabase.from('sorties_stock_nature').select('quantite, prix_unitaire'),
-    supabase.from('campagnes').select('id, prix_collecte'),
+    supabase.from('campagnes').select('id, prix_collecte, produit_collecte, stock_initial_quantite, stock_initial_valeur'),
   ])
 
   let soldeTresorerie = (comptes || []).reduce((sum, c) => sum + (c.solde_initial || 0), 0)
@@ -76,7 +76,7 @@ export async function getGlobalStats() {
 
   const totalRecettesMateriel = (prestations || []).reduce((sum, p) => sum + (p.montant_facture || 0), 0)
   const totalDepensesMateriel = (consommations || []).reduce((sum, c) => sum + (c.montant_total || 0), 0)
-  
+
   let totalAmortissement = 0
   if (materiels) {
     const now = new Date()
@@ -103,17 +103,46 @@ export async function getGlobalStats() {
     )
 
   let stockRemboursement = 0
+  // 5a. Stocks initiaux des campagnes (exploitation & matériel)
+  for (const camp of (campagnesData || []) as any[]) {
+    let qInit = Number(camp.stock_initial_quantite || 0)
+    let vInit = Number(camp.stock_initial_valeur || 0)
+    if (qInit <= 0 && camp.produit_collecte) {
+      const m = String(camp.produit_collecte).match(/\[SI:[^=]+=([0-9.]+):[^:]*:([0-9.]+)/)
+      if (m) {
+        qInit = Number(m[1] || 0)
+        vInit = Number(m[2] || 0)
+      }
+    }
+    if (qInit > 0 && vInit > 0) {
+      stockRemboursement += qInit * vInit
+    }
+  }
   const rembIdsIncluded = new Set<string>()
   for (const r of (remboursementsData || []) as any[]) {
     if (r.type_remboursement !== 'nature') continue
     rembIdsIncluded.add(r.id)
     stockRemboursement += Number(r.montant_fcfa || 0)
   }
+  const prestaPartKeys = new Set<string>()
+  for (const p of (prestations || []) as any[]) {
+    if (p.mode_paiement !== 'part_recolte') continue
+    const qtePart = (Number(p.quantite_obtenue || 0) * Number(p.taux_part || 0)) / 100
+    if (qtePart <= 0) continue
+    const puPart = Number(p.prix_unitaire_part || 0) || (Number(p.montant_facture || 0) / qtePart)
+    stockRemboursement += qtePart * puPart
+    if (p.client_id && p.date_prestation) {
+      prestaPartKeys.add(`${p.client_id}:${String(p.date_prestation).slice(0, 10)}`)
+    }
+  }
   for (const pc of (paiementsClientsData || []) as any[]) {
     const motifStr = String(pc.motif || '')
     if (!motifStr.includes('[MODE:nature]')) continue
     const rembIdMatch = motifStr.match(/\[REMB_ID:([^\]]+)\]/)
     if (rembIdMatch && rembIdMatch[1] && rembIdsIncluded.has(rembIdMatch[1].trim())) continue
+    if (motifStr.includes('[ORIGINE:materiel]') && pc.client_id && pc.date_paiement) {
+      if (prestaPartKeys.has(`${pc.client_id}:${String(pc.date_paiement).slice(0, 10)}`)) continue
+    }
     stockRemboursement += Number(pc.montant || 0)
   }
   const sortiesVal = (sortiesData || []).reduce(

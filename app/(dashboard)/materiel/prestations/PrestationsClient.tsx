@@ -241,9 +241,8 @@ export default function PrestationsClient({
                     {p.client_nom && (
                       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                         <span>{t.for_client} <strong className="text-foreground">{p.client_nom}</strong></span>
-                        <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                          isMembre ? 'bg-primary/10 text-primary' : 'bg-secondary/15 text-secondary'
-                        }`}>
+                        <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${isMembre ? 'bg-primary/10 text-primary' : 'bg-secondary/15 text-secondary'
+                          }`}>
                           {isMembre ? 'Relevé Membre' : 'Relevé Client'}
                         </span>
                       </span>
@@ -266,11 +265,15 @@ export default function PrestationsClient({
                           {p.produit?.nom && ` · ${p.produit.nom}`}
                         </span>
                         {p.variete && <span className="block text-xs">{dict.materiel_pages.prestations.form.variety_label} : {p.variete}</span>}
-                        {p.mode_paiement === 'part_recolte' && p.part_quantite != null && (
+                        {p.mode_paiement === 'part_recolte' && (p.quantite_obtenue != null && p.taux_part != null ? (
+                          <span className="block text-xs">
+                            {t.share} {nombre(p.taux_part)} % : {nombre(Math.round(Number(p.quantite_obtenue) * Number(p.taux_part)) / 100)} {p.unite_obtenue}
+                          </span>
+                        ) : p.part_quantite != null ? (
                           <span className="block text-xs">
                             {t.share} {nombre(p.taux_part)} % : {nombre(p.part_quantite)} {p.unite_obtenue}
                           </span>
-                        )}
+                        ) : null)}
                       </>
                     ) : (
                       '-'

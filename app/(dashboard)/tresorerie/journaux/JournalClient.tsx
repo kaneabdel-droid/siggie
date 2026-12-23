@@ -85,10 +85,10 @@ export default function JournalClient({
   const [dateFin, setDateFin] = useState('')
 
   useEffect(() => {
-    if (urlCompteId && urlCompteId !== selectedCompte && (urlCompteId === 'all' || comptes.some(c => c.id === urlCompteId))) {
+    if (urlCompteId && (urlCompteId === 'all' || comptes.some(c => c.id === urlCompteId))) {
       setSelectedCompte(urlCompteId)
     }
-  }, [urlCompteId, comptes, selectedCompte])
+  }, [urlCompteId, comptes])
 
   const t = dict?.tresorerie_pages?.journaux || {}
   const dateLocale = locale === 'fr' ? 'fr-FR' : 'en-US'
@@ -380,8 +380,15 @@ export default function JournalClient({
             id="compte"
             value={selectedCompte}
             onChange={(e) => {
-              setSelectedCompte(e.target.value)
+              const nextVal = e.target.value
+              setSelectedCompte(nextVal)
               setSelectedMaterielFilter('all')
+              if (typeof window !== 'undefined') {
+                const nextUrl = nextVal === 'all'
+                  ? '/tresorerie/journaux'
+                  : `/tresorerie/journaux?compteId=${encodeURIComponent(nextVal)}`
+                window.history.replaceState(null, '', nextUrl)
+              }
             }}
             className="block w-full rounded-lg border border-surface-border bg-background px-3 py-2 text-foreground shadow-xs focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary sm:text-sm font-semibold"
           >
@@ -540,58 +547,6 @@ export default function JournalClient({
           </div>
         </div>
       </div>
-
-      {/* Répartition par matériel pour Caisse Matériel ou transactions matérielles */}
-      {isCaisseMateriel && repartitionMateriel.length > 0 && (
-        <div className="rounded-xl border border-surface-border bg-surface p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <Truck className="h-5 w-5 text-secondary" />
-              <h4 className="text-sm font-bold text-foreground font-heading">
-                Répartition des flux par Matériel
-              </h4>
-            </div>
-            {selectedMaterielFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setSelectedMaterielFilter('all')}
-                className="text-xs text-primary hover:underline font-medium flex items-center gap-1"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Afficher tout le matériel</span>
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {repartitionMateriel.map((m) => {
-              const isFiltered = selectedMaterielFilter === m.nom
-              return (
-                <button
-                  type="button"
-                  key={m.nom}
-                  onClick={() => setSelectedMaterielFilter(isFiltered ? 'all' : m.nom)}
-                  className={`text-left p-3 rounded-lg border transition-all ${isFiltered
-                    ? 'border-primary bg-primary/10 shadow-xs ring-1 ring-primary'
-                    : 'border-surface-border bg-background/50 hover:bg-background'
-                    }`}
-                >
-                  <div className="flex items-center justify-between text-xs font-bold text-foreground">
-                    <span className="truncate">{m.nom}</span>
-                    <span className={`font-mono ${m.net >= 0 ? 'text-success' : 'text-danger'}`}>
-                      {m.net >= 0 ? '+' : ''}{formatAmount(m.net)} {unite}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-foreground-muted">
-                    <span className="text-success font-medium">+{formatAmount(m.entrees)} {unite}</span>
-                    <span className="text-danger font-medium">-{formatAmount(m.sorties)} {unite}</span>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
 
       {loading && (
         <div className="p-8 text-center text-sm text-foreground-muted animate-pulse bg-surface border border-surface-border rounded-xl">

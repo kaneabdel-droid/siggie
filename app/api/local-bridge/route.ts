@@ -270,7 +270,19 @@ async function resolveAuthenticatedClient(body?: { email?: string; password?: st
       password: String(body.password),
     })
     if (error || !data.user) {
+      const msg = String(error?.message || '').toLowerCase()
+      if (msg.includes('banned') || msg.includes('disabled') || msg.includes('désactiv')) {
+        return { error: 'Compte utilisateur désactivé par l’administrateur.', status: 403 as const, disabled: true }
+      }
       return { error: 'Email ou mot de passe SaaS invalide.', status: 401 as const }
+    }
+    const { data: uCheck } = await sb
+      .from('utilisateurs')
+      .select('statut')
+      .eq('id', data.user.id)
+      .maybeSingle()
+    if (uCheck && (uCheck as any).statut === 'desactive') {
+      return { error: 'Compte utilisateur désactivé par l’administrateur.', status: 403 as const, disabled: true }
     }
     return { sb, user: data.user }
   }
@@ -440,7 +452,7 @@ async function importLocalData(sb: any, user: any, incomingStores: Record<string
           const { error } = await sb.from(m.table).insert(row)
           if (!error) okCount++
         }
-      } catch {}
+      } catch { }
     }
     importedCounts[m.localStore] = okCount
     if (okCount === 0 && items.length > 0) skippedTables.push(m.table)
@@ -474,7 +486,7 @@ async function importLocalData(sb: any, user: any, incomingStores: Record<string
             }
             break
           }
-        } catch {}
+        } catch { }
       }
       if (c > 0) importedCounts[tbl] = c
     }
@@ -513,7 +525,10 @@ export async function POST(request: NextRequest) {
     }
     const auth = await resolveAuthenticatedClient(body)
     if ('error' in auth) {
-      return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status, headers })
+      return NextResponse.json({ ok: false, error: auth.error, disabled: Boolean((auth as any).disabled) }, { status: auth.status, headers })
+    }
+    if (body.action === 'status') {
+      return NextResponse.json({ ok: true, active: true, userId: auth.user.id, email: auth.user.email }, { headers })
     }
     if (body.action === 'import') {
       const res = await importLocalData(auth.sb, auth.user, body.stores || {}, body.rawTables)

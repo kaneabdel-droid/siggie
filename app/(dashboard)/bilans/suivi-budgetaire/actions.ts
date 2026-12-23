@@ -58,7 +58,8 @@ function cleanMotif(raw?: string | null): string {
 export async function getSuiviBudgetaire(
   campagneId: string,
   dateDebut?: string,
-  dateFin?: string
+  dateFin?: string,
+  materielId?: string
 ) {
   const supabase = await createClient()
 
@@ -66,6 +67,7 @@ export async function getSuiviBudgetaire(
   if (!user) return { error: 'Non authentifié' }
 
   const isAllCampagnes = !campagneId || campagneId === 'all'
+  const hasMatFilter = Boolean(materielId && materielId !== 'all')
 
   let prevQuery = supabase.from('budget_previsions').select('imputation_id, montant_prevu')
   if (!isAllCampagnes) prevQuery = prevQuery.eq('campagne_id', campagneId)
@@ -83,6 +85,7 @@ export async function getSuiviBudgetaire(
     .select('id, materiel_id, type_prestation, montant_facture, date_prestation, client_nom')
     .order('date_prestation', { ascending: false })
   if (!isAllCampagnes) prestQuery = prestQuery.eq('campagne_id', campagneId)
+  if (hasMatFilter) prestQuery = prestQuery.eq('materiel_id', materielId!)
   if (dateDebut) prestQuery = prestQuery.gte('date_prestation', dateDebut)
   if (dateFin) prestQuery = prestQuery.lte('date_prestation', dateFin)
 
@@ -91,6 +94,7 @@ export async function getSuiviBudgetaire(
     .select('id, materiel_id, type_consommation, montant_total, date_consommation, fournisseur, reference_piece')
     .order('date_consommation', { ascending: false })
   if (!isAllCampagnes) consoQuery = consoQuery.eq('campagne_id', campagneId)
+  if (hasMatFilter) consoQuery = consoQuery.eq('materiel_id', materielId!)
   if (dateDebut) consoQuery = consoQuery.gte('date_consommation', dateDebut)
   if (dateFin) consoQuery = consoQuery.lte('date_consommation', dateFin)
 
@@ -248,8 +252,15 @@ export async function getSuiviBudgetaire(
   }
 
   function buildCategorie(categorie: 'exploitation' | 'materiel') {
+    const selectedMatNom = hasMatFilter ? (materiels || []).find((m: any) => m.id === materielId)?.nom?.trim().toLowerCase() : ''
     const rawLignes = (imputations || [])
-      .filter((imp) => imp.categorie === categorie)
+      .filter((imp) => {
+        if (imp.categorie !== categorie) return false
+        if (categorie === 'materiel' && hasMatFilter && selectedMatNom) {
+          return String(imp.libelle || '').trim().toLowerCase() === selectedMatNom
+        }
+        return true
+      })
       .map(buildLigne)
       .filter((l): l is Ligne => l !== null)
 

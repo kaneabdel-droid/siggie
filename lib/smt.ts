@@ -485,10 +485,23 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
       }
 
       let qteEntreesSacs = 0
+      const prestaPartKeys = new Set<string>()
+      for (const p of (raw.prestations || []) as any[]) {
+        if (p.campagne_id === c.id && p.mode_paiement === 'part_recolte' && avant(p.date_prestation, limite)) {
+          const qPart = (n(p.quantite_obtenue) * n(p.taux_part)) / 100
+          if (qPart > 0) {
+            qteEntreesSacs += qPart
+            if (p.client_id) prestaPartKeys.add(`${p.client_id}:${String(p.date_prestation || '').slice(0, 10)}`)
+          }
+        }
+      }
       for (const p of raw.paiementsClients) {
         if (isPaiementMateriel(p) && avant(p.date_paiement, limite)) {
           const m = String(p.motif || '')
           if (m.includes('[MODE:nature]')) {
+            if (m.includes('[ORIGINE:materiel]') && (p as any).client_id && prestaPartKeys.has(`${(p as any).client_id}:${String(p.date_paiement || '').slice(0, 10)}`)) {
+              continue
+            }
             const cMatch = m.match(/\[CAMPAGNE:([^\]]+)\]/i)
             if (cMatch) {
               if (cMatch[1] === c.id) {

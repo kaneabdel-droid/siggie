@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { requirePermission } from '@/utils/supabase/permissions'
+import { findDoublonRemboursement } from '@/lib/anti-doublons'
 
 function cleanClientNom(nom?: string | null): string {
   if (!nom) return ''
@@ -669,6 +670,33 @@ export async function addPaiementClient(input: {
       .limit(1)
       .maybeSingle()
     effectiveCampagneId = activeCamp?.id || null
+  }
+
+  // Contrôle anti-doublon client (même montant + même date + même référence + même client)
+  const cleanRefCheck = input.reference_piece?.trim() || ''
+  if (cleanRefCheck) {
+    const doublonClient = await findDoublonRemboursement(supabase, {
+      gieId: userData.gie_id,
+      clientId: input.client_id,
+      montant: montantEffectif,
+      datePaiement: datePaiement,
+      referencePiece: cleanRefCheck,
+    })
+    if (doublonClient.isDoublon) {
+      return { error: `Déjà enregistré : risque de doublon (${doublonClient.reason}).` }
+    }
+    const { data: existingPc } = await supabase
+      .from('paiements_clients')
+      .select('id, motif')
+      .eq('client_id', input.client_id)
+      .eq('montant', montantEffectif)
+      .eq('date_paiement', datePaiement)
+    for (const pc of existingPc || []) {
+      const m = String(pc.motif || '').toLowerCase()
+      if (m.includes(`[ref:${cleanRefCheck.toLowerCase()}]`)) {
+        return { error: 'Déjà enregistré : risque de doublon' }
+      }
+    }
   }
 
   // 1. Si paiement en nature (ou règlement client), tenter l'ajout dans remboursements pour le stock en nature

@@ -832,8 +832,8 @@ export async function enregistrerRemboursement(
 
   const dateEffectuee = options?.datePaiement?.trim() || new Date().toISOString().slice(0, 10)
 
-  // Vérification anti-doublon stricte : même membre + même montant ET (même campagne OU même date OU même ref)
-  if (membreId) {
+  // Vérification anti-doublon stricte : même tiers (membre/client) + même montant ET (même date/réf/campagne)
+  if (membreId || resolvedClientId) {
     if (!effectiveCampagneId && docType === 'campagne') {
       const { data: fCamp } = await supabase.from('factures').select('campagne_id').eq('id', rawId).maybeSingle()
       effectiveCampagneId = fCamp?.campagne_id || null
@@ -841,7 +841,8 @@ export async function enregistrerRemboursement(
 
     const doublon = await findDoublonRemboursement(supabase, {
       gieId: userData.gie_id,
-      membreId,
+      membreId: membreId || null,
+      clientId: !membreId ? (resolvedClientId || null) : null,
       montant: montantFcfa,
       datePaiement: dateEffectuee,
       referencePiece: referencePiece?.trim() || null,
@@ -851,7 +852,7 @@ export async function enregistrerRemboursement(
 
     if (doublon.isDoublon) {
       return {
-        error: `Doublon détecté : un remboursement identique de ${montantFcfa.toLocaleString('fr-FR')} FCFA a déjà été enregistré pour ce membre (${doublon.reason}). Opération annulée pour éviter un double comptage.`
+        error: `Déjà enregistré : risque de doublon (${doublon.reason}).`
       }
     }
   }
