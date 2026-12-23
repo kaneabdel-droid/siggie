@@ -27,6 +27,7 @@ import {
   ChevronRight
 } from 'lucide-react'
 import { getFicheMembre } from '@/app/(dashboard)/bilans/releve-membre/actions'
+import ResizablePanel from '@/components/ResizablePanel'
 import DownloadPdfButton from '@/app/(dashboard)/facturation/DownloadPdfButton'
 import FactureWhatsAppModal from '@/app/(dashboard)/facturation/FactureWhatsAppModal'
 import { useUnite } from '@/components/DeviseProvider'
@@ -178,7 +179,8 @@ export default function FicheMembreModal({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-5xl rounded-2xl bg-surface border border-surface-border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+          <ResizablePanel minWidth={420} className="max-w-5xl">
+          <div className="relative w-full rounded-2xl bg-surface border border-surface-border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
 
             {/* Top Gradient Stripe */}
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-primary to-indigo-500 shrink-0" />
@@ -906,6 +908,7 @@ export default function FicheMembreModal({
             </div>
 
           </div>
+          </ResizablePanel>
         </div>
       )}
     </>

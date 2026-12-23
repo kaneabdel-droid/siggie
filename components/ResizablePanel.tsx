@@ -52,7 +52,7 @@ export default function ResizablePanel({
   return (
     <div
       ref={containerRef}
-      style={widthPx ? { width: `${widthPx}px`, maxWidth: 'none' } : undefined}
+      style={widthPx ? { width: `${widthPx}px`, maxWidth: '96vw' } : undefined}
       className={`relative mx-auto w-full transition-[box-shadow] ${className}`}
     >
       {/* Poignée gauche (cliquer-tirer) */}

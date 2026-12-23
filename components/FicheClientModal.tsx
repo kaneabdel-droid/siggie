@@ -25,6 +25,7 @@ import FactureWhatsAppModal from '@/app/(dashboard)/facturation/FactureWhatsAppM
 import PrintSectionButton from '@/components/PrintSectionButton'
 import AddPaiementClientModal from '@/app/(dashboard)/bilans/releve-client/AddPaiementClientModal'
 import { useUnite } from '@/components/DeviseProvider'
+import ResizablePanel from '@/components/ResizablePanel'
 
 type ClientData = {
   id: string
@@ -167,7 +168,8 @@ export default function FicheClientModal({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-5xl rounded-2xl bg-surface border border-surface-border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+          <ResizablePanel minWidth={420} className="max-w-5xl">
+          <div className="relative w-full rounded-2xl bg-surface border border-surface-border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
             
             {/* Top Gradient Stripe */}
             <div className="h-1.5 w-full bg-gradient-to-r from-primary via-indigo-500 to-emerald-500 shrink-0" />
@@ -645,6 +647,7 @@ export default function FicheClientModal({
               </button>
             </div>
           </div>
+          </ResizablePanel>
         </div>
       )}
     </>
