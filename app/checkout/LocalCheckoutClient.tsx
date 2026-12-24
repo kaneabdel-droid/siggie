@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { FacturePaiementButton } from '@/components/FacturePaiementButton'
 import Link from 'next/link'
 import { ArrowLeft, Banknote, CheckCircle2, HardDrive, Smartphone, Phone } from 'lucide-react'
 
@@ -48,6 +49,36 @@ export default function LocalCheckoutClient({
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [caisseDone, setCaisseDone] = useState<{ reference: string; montant: number } | null>(null)
+  const [paidDone, setPaidDone] = useState<{
+    reference: string
+    montant: number
+    offre: string
+    clientNom: string
+    clientEmail: string
+    clientTel: string
+    postes: number
+  } | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const sp = new URLSearchParams(window.location.search)
+    if (sp.get('paid') === '1' && sp.get('ref')) {
+      const pKey = sp.get('plan') || ''
+      const fKey = sp.get('formule') || ''
+      const pObj = (PLANS as Record<string, { name?: string }>)[pKey]
+      const fLabel = (FORMULE_LABELS as Record<string, string>)[fKey] || fKey || 'Licence Locale'
+      const offreTxt = pObj?.name ? `${pObj.name} — ${fLabel}` : fLabel
+      setPaidDone({
+        reference: sp.get('ref') || '',
+        montant: Number(sp.get('montant') || '0') || 0,
+        offre: offreTxt,
+        clientNom: sp.get('client') || '',
+        clientEmail: sp.get('email') || '',
+        clientTel: sp.get('tel') || '',
+        postes: Math.max(1, Number(sp.get('postes') || '1') || 1),
+      })
+    }
+  }, [])
 
   const planData = PLANS[plan]
   const montant = planData[formule]
@@ -98,6 +129,53 @@ export default function LocalCheckoutClient({
     }
   }
 
+  if (paidDone) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="bg-surface border border-surface-border p-8 rounded-2xl max-w-lg w-full shadow-lg space-y-5">
+          <CheckCircle2 className="w-14 h-14 text-success mx-auto" />
+          <div className="text-center">
+            <h2 className="text-2xl font-bold font-heading">Paiement de licence confirmé</h2>
+            <p className="text-sm text-foreground-muted mt-1">
+              Référence : <code className="font-mono font-bold text-foreground">{paidDone.reference}</code>
+            </p>
+          </div>
+          <div className="rounded-xl border border-surface-border bg-background p-4 text-sm space-y-1.5">
+            <p><strong>Offre :</strong> {paidDone.offre}</p>
+            {paidDone.clientNom && <p><strong>Client :</strong> {paidDone.clientNom} ({paidDone.postes} poste{paidDone.postes > 1 ? 's' : ''})</p>}
+            {paidDone.montant > 0 && (
+              <p><strong>Montant payé :</strong> <span className="font-bold text-success">{paidDone.montant.toLocaleString('fr-FR')} FCFA</span></p>
+            )}
+          </div>
+          <FacturePaiementButton
+            variant="primary"
+            className="w-full"
+            label="Télécharger / Imprimer la facture (PDF)"
+            data={{
+              reference: paidDone.reference,
+              produit: 'SIGGIE Local',
+              type: 'licence',
+              offre: paidDone.offre,
+              details: `Licence installable (${paidDone.postes} poste${paidDone.postes > 1 ? 's' : ''})`,
+              montant: paidDone.montant,
+              devise: 'FCFA',
+              moyenPaiement: 'maketou',
+              statut: 'paye',
+              clientNom: paidDone.clientNom || 'Client SIGGIE Local',
+              clientEmail: paidDone.clientEmail || null,
+              clientTelephone: paidDone.clientTel || null,
+            }}
+          />
+          <div className="text-center">
+            <Link href="/tarifs" className="text-sm font-semibold text-primary hover:underline">
+              Retour aux tarifs
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (caisseDone) {
     const waText = encodeURIComponent(
       `Bonjour Demba Solution, je viens d'enregistrer une commande SIGGIE Local (${planData.name} — ${FORMULE_LABELS[formule]}, ${maxDevices} poste(s)) d'un montant de ${caisseDone.montant.toLocaleString('fr-FR')} FCFA pour « ${gieName} ». Référence : ${caisseDone.reference}.`
@@ -126,6 +204,25 @@ export default function LocalCheckoutClient({
             <p className="text-xs text-foreground-muted">Dès réception du règlement à la caisse, votre clé cryptographique ECDSA SIGGIE Local est émise et envoyée immédiatement.</p>
           </div>
 
+          <FacturePaiementButton
+            variant="primary"
+            className="w-full"
+            label="Télécharger / Imprimer la facture proforma"
+            data={{
+              reference: caisseDone.reference,
+              produit: 'SIGGIE Local',
+              type: 'licence',
+              offre: `${planData.name} — ${FORMULE_LABELS[formule]}`,
+              details: `Licence locale installable (${maxDevices} poste${maxDevices > 1 ? 's' : ''})`,
+              montant: caisseDone.montant,
+              devise: 'FCFA',
+              moyenPaiement: 'caisse',
+              statut: 'en_attente',
+              clientNom: gieName,
+              clientEmail: email,
+              clientTelephone: phoneLocal,
+            }}
+          />
           <div className="flex flex-col sm:flex-row gap-3">
             <a
               href={`https://wa.me/221708484298?text=${waText}`}

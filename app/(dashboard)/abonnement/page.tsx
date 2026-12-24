@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Shield, CheckCircle2, ArrowRight, Clock, AlertTriangle, Download, HardDrive, Cloud } from 'lucide-react'
 import { getDictionary, getLocale } from '@/dictionaries'
 import { montantUsd } from '@/lib/payments/dollars'
+import { FacturePaiementButton } from '@/components/FacturePaiementButton'
 
 export default async function AbonnementPage({
   searchParams,
@@ -26,11 +27,19 @@ export default async function AbonnementPage({
 
   const { data: userData } = await supabase
     .from('utilisateurs')
-    .select('gies(nom, subscription_tier, essai_expire_le, devise)')
+    .select('gie_id, gies(nom, subscription_tier, essai_expire_le, devise)')
     .eq('id', user.id)
     .single()
 
   const gie = Array.isArray(userData?.gies) ? userData.gies[0] : userData?.gies
+  const { data: paiements } = userData?.gie_id
+    ? await supabase
+      .from('abonnement_paiements')
+      .select('id, niveau, montant, devise, provider, provider_reference, statut, created_at')
+      .eq('gie_id', userData.gie_id)
+      .order('created_at', { ascending: false })
+      .limit(20)
+    : { data: [] }
   const currentTier = gie?.subscription_tier || 'standard'
   // GIE d'un autre pays (devise « sans unité ») : prix affichés et payés en dollars US
   const enDollars = gie?.devise === 'AUCUNE'
@@ -209,6 +218,69 @@ export default async function AbonnementPage({
           )
         })}
       </div>
+
+      {/* Historique des paiements & Factures */}
+      {paiements && paiements.length > 0 && (
+        <div className="mt-10 rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-sm">
+          <div className="px-6 py-4 border-b border-surface-border">
+            <h2 className="text-lg font-bold font-heading">Historique des paiements &amp; Factures</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-background/70 text-foreground-muted text-xs uppercase">
+                <tr>
+                  <th className="px-4 py-3 text-left">Date</th>
+                  <th className="px-4 py-3 text-left">Offre</th>
+                  <th className="px-4 py-3 text-right">Montant</th>
+                  <th className="px-4 py-3 text-left">Statut</th>
+                  <th className="px-4 py-3 text-left">Facture</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {paiements.map((p: any) => (
+                  <tr key={p.id}>
+                    <td className="px-4 py-3 whitespace-nowrap">{new Date(p.created_at).toLocaleDateString('fr-FR')}</td>
+                    <td className="px-4 py-3 capitalize font-medium">{p.niveau}</td>
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                      {Number(p.montant || 0).toLocaleString('fr-FR')} {p.devise === 'USD' ? 'USD' : 'FCFA'}
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.statut === 'completed' ? (
+                        <span className="text-success font-semibold">Payé</span>
+                      ) : p.statut === 'failed' ? (
+                        <span className="text-danger font-semibold">Échoué</span>
+                      ) : (
+                        <span className="text-warning font-semibold">En attente</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.statut !== 'failed' && (
+                        <FacturePaiementButton
+                          variant="compact"
+                          label={p.statut === 'completed' ? 'Facture' : 'Proforma'}
+                          data={{
+                            reference: p.provider_reference || p.id,
+                            dateEmission: p.created_at,
+                            produit: 'SIGGIE',
+                            type: 'saas',
+                            offre: `Abonnement SaaS ${p.niveau}`,
+                            montant: Number(p.montant || 0),
+                            devise: p.devise || 'FCFA',
+                            moyenPaiement: p.provider || 'maketou',
+                            statut: p.statut === 'completed' ? 'paye' : 'en_attente',
+                            clientNom: gie?.nom || 'Client SIGGIE',
+                            clientEmail: user.email ?? null,
+                          }}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Bandeau téléchargement SIGGIE Local */}
       <div className="mt-10 rounded-2xl border border-surface-border bg-surface p-6 flex flex-wrap items-center justify-between gap-4">

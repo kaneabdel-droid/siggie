@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const returnUrl = `${siteUrl}/checkout/retour?ref=${encodeURIComponent(paymentRowId || reference)}&mode=local`
+    const returnUrl = `${siteUrl}/checkout?mode=local&paid=1&ref=${encodeURIComponent(reference)}&plan=${encodeURIComponent(plan)}&formule=${encodeURIComponent(formule)}&montant=${montant}&client=${encodeURIComponent(gieName)}&email=${encodeURIComponent(email)}&tel=${encodeURIComponent(phoneLocal)}&postes=${maxDevices}`
     const result = await initiateMaketouPayment({
       productId: maketouProductId,
       reference: paymentRowId || reference,
