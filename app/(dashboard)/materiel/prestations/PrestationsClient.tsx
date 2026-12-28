@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Filter, Phone, RotateCcw, Trash2 } from 'lucide-react'
+import { Filter, MapPin, Phone, RotateCcw, Trash2 } from 'lucide-react'
 import { deletePrestation } from '../actions'
 import EditPrestationModal from './EditPrestationModal'
 import type { ProduitMateriel } from './PrestationFields'
@@ -251,6 +251,19 @@ export default function PrestationsClient({
                       <a href={`tel:${p.client_telephone.replace(/[^\d+]/g, '')}`} className="mt-0.5 inline-flex items-center gap-1 text-xs text-primary hover:underline" dir="ltr">
                         <Phone className="h-3 w-3" aria-hidden="true" />
                         {p.client_telephone}
+                      </a>
+                    )}
+                    {p.latitude != null && p.longitude != null && (
+                      <a
+                        href={`https://www.google.com/maps?q=${encodeURIComponent(String(p.latitude))},${encodeURIComponent(String(p.longitude))}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Voir la position GPS sur Google Maps"
+                        className="mt-0.5 ml-2 inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
+                        dir="ltr"
+                      >
+                        <MapPin className="h-3 w-3" aria-hidden="true" />
+                        {Number(p.latitude).toFixed(4)}, {Number(p.longitude).toFixed(4)}
                       </a>
                     )}
                   </td>

@@ -317,6 +317,11 @@ async function lirePointage(fd: FormData, supabase: Awaited<ReturnType<typeof cr
   const date_prestation = texte(fd, 'date_prestation')
   if (!materiel_id || !type_prestation || !date_prestation) return { error: t.required }
 
+  const rawLat = nombre(fd, 'latitude')
+  const rawLon = nombre(fd, 'longitude')
+  const latitude = rawLat !== null && !Number.isNaN(rawLat) && rawLat >= -90 && rawLat <= 90 ? rawLat : null
+  const longitude = rawLon !== null && !Number.isNaN(rawLon) && rawLon >= -180 && rawLon <= 180 ? rawLon : null
+
   const part_quantite =
     mode_paiement === 'part_recolte' && quantite_obtenue !== null && taux_part !== null
       ? Math.round(quantite_obtenue * taux_part) / 100
@@ -352,6 +357,10 @@ async function lirePointage(fd: FormData, supabase: Awaited<ReturnType<typeof cr
       membre_id: tiers_type === 'membre' ? raw_membre_id : null,
       client_id: tiers_type === 'client' ? raw_client_id : null,
     },
+    geoExtras: {
+      latitude,
+      longitude,
+    },
   }
 }
 
@@ -380,11 +389,12 @@ export async function addPrestation(fd: FormData) {
       gie_id: userData.gie_id,
       ...pointage.valeurs,
       ...pointage.tiersExtras,
+      ...pointage.geoExtras,
       pointe_par: user.id,
     })
 
-  // Fallback si la migration 56 n'est pas encore appliquée sur la base distante ou part_quantite générée
-  if (error && /tiers_type|membre_id|client_id|part_quantite|generated|column/i.test(error.message)) {
+  // Fallback si la migration 56 ou 69 n'est pas encore appliquée sur la base distante ou part_quantite générée
+  if (error && /tiers_type|membre_id|client_id|part_quantite|latitude|longitude|generated|column/i.test(error.message)) {
     const { part_quantite: _pq, ...valeursSansPart } = pointage.valeurs as any
     const retry = await supabase
       .from('materiel_prestations')
@@ -735,10 +745,10 @@ export async function updatePrestation(id: string, fd: FormData) {
 
   let { error } = await supabase
     .from('materiel_prestations')
-    .update({ ...pointage.valeurs, ...pointage.tiersExtras })
+    .update({ ...pointage.valeurs, ...pointage.tiersExtras, ...pointage.geoExtras })
     .eq('id', id)
 
-  if (error && /tiers_type|membre_id|client_id|part_quantite|generated|column/i.test(error.message)) {
+  if (error && /tiers_type|membre_id|client_id|part_quantite|latitude|longitude|generated|column/i.test(error.message)) {
     const { part_quantite: _pq, ...valeursSansPart } = pointage.valeurs as any
     const retry = await supabase
       .from('materiel_prestations')

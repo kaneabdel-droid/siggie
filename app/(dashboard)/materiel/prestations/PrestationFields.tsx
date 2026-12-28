@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { MapPin } from 'lucide-react'
 import { CampagneBudgetSelect, TypesBudgetDatalist, type ContexteBudgetMateriel } from '../BudgetCampagneChamps'
 
 export type ProduitMateriel = { id: string; nom: string; unite: string; variete_obligatoire: boolean }
@@ -74,6 +75,31 @@ export default function PrestationFields({
   const [taux, setTaux] = useState<string>(p.taux_part != null ? String(p.taux_part) : '')
   const [prixPart, setPrixPart] = useState<string>(p.prix_unitaire_part != null ? String(p.prix_unitaire_part) : '')
   const [montant, setMontant] = useState<string>(p.montant_facture != null ? String(p.montant_facture) : '')
+  const [latitude, setLatitude] = useState<string>(p.latitude != null ? String(p.latitude) : '')
+  const [longitude, setLongitude] = useState<string>(p.longitude != null ? String(p.longitude) : '')
+  const [geoLoading, setGeoLoading] = useState(false)
+  const [geoError, setGeoError] = useState<string | null>(null)
+
+  function capturerPosition() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoError('La géolocalisation n’est pas prise en charge par ce navigateur.')
+      return
+    }
+    setGeoLoading(true)
+    setGeoError(null)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(pos.coords.latitude.toFixed(6))
+        setLongitude(pos.coords.longitude.toFixed(6))
+        setGeoLoading(false)
+      },
+      (err) => {
+        setGeoError(err.message || 'Impossible de récupérer la position GPS.')
+        setGeoLoading(false)
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    )
+  }
 
   const produit = produits.find((x) => x.id === produitId)
   const part = mode === 'part_recolte' && obtenue && taux ? arrondi((Number(obtenue) * Number(taux)) / 100) : null
@@ -487,6 +513,61 @@ export default function PrestationFields({
             readOnly={mode === 'especes'}
           />
           <p className="mt-1 text-xs text-foreground-muted">{t.amount_auto_hint}</p>
+        </div>
+      </fieldset>
+
+      <fieldset className={section}>
+        <legend className={titreSection}>Géolocalisation de la parcelle / prestation (GPS)</legend>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={capturerPosition}
+            disabled={geoLoading}
+            className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            {geoLoading ? 'Localisation en cours...' : 'Capturer ma position GPS'}
+          </button>
+          {latitude && longitude && !Number.isNaN(Number(latitude)) && !Number.isNaN(Number(longitude)) && (
+            <a
+              href={`https://www.google.com/maps?q=${encodeURIComponent(latitude)},${encodeURIComponent(longitude)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              Voir sur Google Maps
+            </a>
+          )}
+        </div>
+        {geoError && <p className="text-xs text-danger">{geoError}</p>}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="latitude" className={etiquette}>Latitude</label>
+            <input
+              type="number"
+              step="any"
+              name="latitude"
+              id="latitude"
+              value={latitude}
+              onChange={(e) => setLatitude(e.target.value)}
+              placeholder="Ex. 16.254810"
+              className={champ}
+            />
+          </div>
+          <div>
+            <label htmlFor="longitude" className={etiquette}>Longitude</label>
+            <input
+              type="number"
+              step="any"
+              name="longitude"
+              id="longitude"
+              value={longitude}
+              onChange={(e) => setLongitude(e.target.value)}
+              placeholder="Ex. -16.128940"
+              className={champ}
+            />
+          </div>
         </div>
       </fieldset>
     </div>

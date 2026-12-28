@@ -97,6 +97,8 @@ export function buildLiasseFromSMT(data: SMTData): LiasseEtatsFinanciers {
 
   const creancesMembres = Number(bilan.actif.creancesMembres.net || 0)
   const creancesClients = Number(bilan.actif.creancesClients.net || 0)
+  const creancesPrestationsMateriel = Number(bilan.actif.creancesPrestationsMateriel?.net || 0)
+  const creancesVentesMateriel = Number(bilan.actif.creancesVentesMateriel?.net || 0)
   const creancesMateriel = Number(bilan.actif.creancesMateriel?.net || 0)
   const creancesTotal = Number(bilan.actif.creancesTotal.net || 0)
   const creancesTotalN1 = Number(bilan.actif.creancesTotal.netN1 || 0)
@@ -278,7 +280,8 @@ export function buildLiasseFromSMT(data: SMTData): LiasseEtatsFinanciers {
       lignes: [
         { libelle: 'Créances membres (campagnes & crédits)', valeur: creancesMembres },
         { libelle: 'Créances clients externes', valeur: creancesClients },
-        { libelle: 'Créances prestations matériel', valeur: creancesMateriel },
+        { libelle: 'Créances prestations directes matériel', valeur: creancesPrestationsMateriel || creancesMateriel },
+        { libelle: 'Créances ventes remboursement en nature (matériel)', valeur: creancesVentesMateriel },
       ],
     },
     {

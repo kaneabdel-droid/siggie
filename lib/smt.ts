@@ -67,6 +67,8 @@ export type SMTBilan = {
     creancesMembres: SMTBilanLigne
     creancesClients: SMTBilanLigne
     creancesMateriel?: SMTBilanLigne
+    creancesPrestationsMateriel?: SMTBilanLigne
+    creancesVentesMateriel?: SMTBilanLigne
     creancesTotal: SMTBilanLigne
     disponibilites: SMTBilanLigne
     totalActif: SMTBilanLigne
@@ -709,7 +711,7 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
     const creancesClientsAgri = Math.max(0, creancesClientsInit + ventesClientsAgri - paiementsClientsAgri)
     const creancesExploitation = creancesMembres + creancesClientsAgri
 
-    // 3. Créances matériel sur prestations facturées & ventes stock matériel
+    // 3. Créances matériel : distinction entre prestations directes et ventes du remboursement en nature
     const prestationsFacturees = somme(
       raw.prestations.filter((p) => avant(p.date_prestation, limite)),
       (p) => n(p.montant_facture)
@@ -718,12 +720,21 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
       raw.sorties.filter((s) => s.type_sortie === 'vente' && s.tiers_type === 'client' && isSortieMateriel(s) && avant(s.date_sortie, limite)),
       calcMontantSortie
     )
-    const paiementsClientsMat = somme(
-      raw.paiementsClients.filter((p) => isPaiementMateriel(p) && avant(p.date_paiement, limite)),
+    const isPaiementVenteMat = (p: { motif?: string | null }) => {
+      const m = String(p.motif || '').toLowerCase()
+      return m.includes('[doc:vente_stock:') || (m.includes('vente') && !m.includes('[doc:prestation:'))
+    }
+    const paiementsPrestationsMat = somme(
+      raw.paiementsClients.filter((p) => isPaiementMateriel(p) && !isPaiementVenteMat(p) && avant(p.date_paiement, limite)),
       (p) => n(p.montant)
     )
-    // Roll-forward clients matériel : Solde Final = Solde Initial + Prestations + Ventes paddy matériel - Règlements
-    const creancesMateriel = Math.max(0, creancesMaterielInit + prestationsFacturees + ventesClientsMat - paiementsClientsMat)
+    const paiementsVentesMat = somme(
+      raw.paiementsClients.filter((p) => isPaiementMateriel(p) && isPaiementVenteMat(p) && avant(p.date_paiement, limite)),
+      (p) => n(p.montant)
+    )
+    const creancesPrestationsMateriel = Math.max(0, creancesMaterielInit + prestationsFacturees - paiementsPrestationsMat)
+    const creancesVentesMateriel = Math.max(0, ventesClientsMat - paiementsVentesMat)
+    const creancesMateriel = creancesPrestationsMateriel + creancesVentesMateriel
 
     const creancesTotal = creancesExploitation + creancesMateriel
 
@@ -732,6 +743,8 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
       dettesMembresSurplus,
       creancesClientsAgri,
       creancesExploitation,
+      creancesPrestationsMateriel,
+      creancesVentesMateriel,
       creancesMateriel,
       creancesTotal,
     }
@@ -785,6 +798,10 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
   const creancesClientsN1 = crN1.creancesClientsAgri
   const creancesExploitationN = crN.creancesExploitation
   const creancesExploitationN1 = crN1.creancesExploitation
+  const creancesPrestationsMaterielN = crN.creancesPrestationsMateriel
+  const creancesPrestationsMaterielN1 = crN1.creancesPrestationsMateriel
+  const creancesVentesMaterielN = crN.creancesVentesMateriel
+  const creancesVentesMaterielN1 = crN1.creancesVentesMateriel
   const creancesMaterielN = crN.creancesMateriel
   const creancesMaterielN1 = crN1.creancesMateriel
   const creancesTotalN = crN.creancesTotal
@@ -885,32 +902,47 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
   let repMateriel = 0
   let moMateriel = 0
   let logMateriel = 0
+  let detCarbMat: SMTDetailItem[] = []
+  let detRepMat: SMTDetailItem[] = []
+  const detMoMat: SMTDetailItem[] = []
+  const detLogMat: SMTDetailItem[] = []
 
   for (const c of consommationsMaterielAnnee) {
     const t = String(c.type_consommation || '').toLowerCase()
     const mt = n(c.montant_total)
+    const detItem: SMTDetailItem = {
+      libelle: `${c.date_consommation || ''} - ${c.type_consommation || 'Charge matériel'}`.trim(),
+      valeur: mt,
+      commentaire: (c as any).observations || (c as any).description || undefined,
+    }
     if (/carburant|gasoil|essence|huile|lubrifiant/.test(t)) {
       carbMateriel += mt
+      detCarbMat.push(detItem)
     } else if (/piece|pièce|repar|répar|entretien|maintenance/.test(t)) {
       repMateriel += mt
+      detRepMat.push(detItem)
     } else if (/conducteur|superviseur|gardien|restauration|personnel|main d'oeuvre|mo/.test(t)) {
       moMateriel += mt
+      detMoMat.push(detItem)
     } else {
       logMateriel += mt
+      detLogMat.push(detItem)
     }
   }
 
   // Si pas de consommations détaillées, repli sur trésorerie
   if (consommationsMaterielAnnee.length === 0) {
     carbMateriel = depCarburant
+    detCarbMat = detDepCarburant
     repMateriel = depEntretienMateriel
+    detRepMat = detDepEntretienMateriel
   }
 
   const depensesMaterielList: SMTLignePoste[] = [
-    { libelle: 'Consommations carburant & lubrifiants', montant: carbMateriel },
-    { libelle: 'Entretien courant, pièces de rechange & réparations matériel', montant: repMateriel },
-    ...(moMateriel > 0 ? [{ libelle: 'Main d\'œuvre opérationnelle matériel (conducteurs, superviseurs)', montant: moMateriel }] : []),
-    ...(logMateriel > 0 ? [{ libelle: 'Frais de suivi, transport & logistique matériel', montant: logMateriel }] : []),
+    { libelle: 'Consommations carburant & lubrifiants', montant: carbMateriel, details: detCarbMat },
+    { libelle: 'Entretien courant, pièces de rechange & réparations matériel', montant: repMateriel, details: detRepMat },
+    ...(moMateriel > 0 ? [{ libelle: 'Main d\'œuvre opérationnelle matériel (conducteurs, superviseurs)', montant: moMateriel, details: detMoMat }] : []),
+    ...(logMateriel > 0 ? [{ libelle: 'Frais de suivi, transport & logistique matériel', montant: logMateriel, details: detLogMat }] : []),
     ...(perteDiffMateriel > 0 ? [{
       libelle: 'Perte différentielle sur ventes de paddy matériel (valeur vente < valeur collecte)',
       montant: perteDiffMateriel,
@@ -1270,9 +1302,32 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
         amortissement: 0,
         net: creancesMaterielN,
         netN1: creancesMaterielN1,
-        note: 'Prestations et ventes de paddy moissonneuse restant à recouvrer',
+        note: 'Distinction entre prestations directes et ventes de remboursement en nature',
         details: [
-          { libelle: 'Prestations de travaux restant à recouvrer', valeur: creancesMaterielN, commentaire: 'Factures de labour, battage, moisson' },
+          { libelle: 'Créances issues directement des prestations matériel', valeur: creancesPrestationsMaterielN, commentaire: 'Factures de labour, battage, moisson restant à recouvrer' },
+          { libelle: 'Créances issues des ventes de remboursement en nature', valeur: creancesVentesMaterielN, commentaire: 'Ventes de paddy collecté sur prestations restant à recouvrer' },
+        ],
+      },
+      creancesPrestationsMateriel: {
+        libelle: 'Dont créances prestations directes matériel',
+        brut: creancesPrestationsMaterielN,
+        amortissement: 0,
+        net: creancesPrestationsMaterielN,
+        netN1: creancesPrestationsMaterielN1,
+        note: 'Factures de prestations mécanisées (labour, battage, moisson) restant dues',
+        details: [
+          { libelle: 'Créances issues directement des prestations matériel', valeur: creancesPrestationsMaterielN, commentaire: 'Prestations facturées moins règlements reçus sur prestations' },
+        ],
+      },
+      creancesVentesMateriel: {
+        libelle: 'Dont créances ventes remboursement en nature (matériel)',
+        brut: creancesVentesMaterielN,
+        amortissement: 0,
+        net: creancesVentesMaterielN,
+        netN1: creancesVentesMaterielN1,
+        note: 'Ventes à terme du stock issu des remboursements en nature des prestations matériel',
+        details: [
+          { libelle: 'Créances issues des ventes de remboursement en nature', valeur: creancesVentesMaterielN, commentaire: 'Ventes de paddy matériel moins règlements clients sur ventes stock' },
         ],
       },
       creancesTotal: {
@@ -1281,11 +1336,12 @@ export function calculerSMT(raw: BilanRaw, annee: number, saisies: Saisies = {})
         amortissement: 0,
         net: creancesTotalN,
         netN1: creancesTotalN1,
-        note: 'Créances membres, clients acheteurs et prestations matériel',
+        note: 'Créances membres, clients acheteurs, prestations matériel et ventes de remboursement en nature',
         details: [
           { libelle: 'Créances membres (campagnes agricoles)', valeur: creancesMembresN, commentaire: 'Reliquats facturés sur intrants et charges' },
           { libelle: 'Créances clients acheteurs de récoltes', valeur: creancesClientsN, commentaire: 'Factures de vente à terme en attente de règlement' },
-          ...(creancesMaterielN > 0 ? [{ libelle: 'Créances prestations de matériel', valeur: creancesMaterielN, commentaire: 'Prestations mécanisées restant dues' }] : []),
+          ...(creancesPrestationsMaterielN > 0 ? [{ libelle: 'Créances prestations directes matériel', valeur: creancesPrestationsMaterielN, commentaire: 'Prestations mécanisées restant dues' }] : []),
+          ...(creancesVentesMaterielN > 0 ? [{ libelle: 'Créances ventes remboursement en nature matériel', valeur: creancesVentesMaterielN, commentaire: 'Ventes de paddy matériel restant dues' }] : []),
         ],
       },
       disponibilites: {

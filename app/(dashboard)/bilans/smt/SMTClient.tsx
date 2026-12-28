@@ -542,6 +542,40 @@ export default function SMTClient({
                         {fmt(data.bilan.actif.creancesTotal.netN1)}
                       </td>
                     </tr>
+                    {[
+                      data.bilan.actif.creancesMembres,
+                      data.bilan.actif.creancesClients,
+                      data.bilan.actif.creancesPrestationsMateriel,
+                      data.bilan.actif.creancesVentesMateriel,
+                    ]
+                      .filter((sub): sub is NonNullable<typeof sub> => Boolean(sub && (sub.net > 0 || sub.netN1 > 0)))
+                      .map((sub, sIdx) => (
+                        <tr key={`cr-sub-${sIdx}`} className="hover:bg-primary/5 transition-colors group bg-surface-subtle/30">
+                          <td
+                            onClick={() => setSelectedLigneDetail(sub)}
+                            className="pl-7 pr-3 py-1.5 text-xs text-foreground-muted cursor-pointer"
+                            title="Cliquer pour voir le détail de ce montant"
+                          >
+                            <span className="flex items-center justify-between group-hover:text-primary transition-colors">
+                              <span>↳ {sub.libelle}</span>
+                              <Info className="h-3 w-3 text-foreground-muted opacity-30 group-hover:opacity-100 group-hover:text-primary shrink-0 ml-1.5" />
+                            </span>
+                          </td>
+                          <td className="px-3 py-1.5 text-right text-xs tabular-nums text-foreground-muted">
+                            {fmt(sub.brut)}
+                          </td>
+                          <td className="px-3 py-1.5 text-right text-xs tabular-nums text-foreground-muted">-</td>
+                          <td
+                            onClick={() => setSelectedLigneDetail(sub)}
+                            className="px-3 py-1.5 text-right text-xs tabular-nums font-medium text-foreground-muted cursor-pointer group-hover:text-primary group-hover:underline transition-colors"
+                          >
+                            {fmt(sub.net)}
+                          </td>
+                          <td className="px-3 py-1.5 text-right text-xs tabular-nums text-foreground-muted">
+                            {fmt(sub.netN1)}
+                          </td>
+                        </tr>
+                      ))}
 
                     {/* Disponibilités */}
                     <tr className="hover:bg-primary/5 transition-colors group">
