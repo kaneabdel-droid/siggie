@@ -135,7 +135,7 @@ export function applySecurityHeaders(
   )
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), browsing-topics=()'
+    'camera=(), microphone=(), geolocation=(self), browsing-topics=()'
   )
 
   // Protection anti-indexation / anti-archivage / anti-clonage pour tout l'espace d'application
