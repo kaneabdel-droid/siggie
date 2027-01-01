@@ -92,8 +92,14 @@ export function inspectSecurityThreat(request: NextRequest): {
 
   // 3. Détection d'injection dans les query parameters
   if (search) {
+    let decodedSearch = search
+    try {
+      decodedSearch = decodeURIComponent(search)
+    } catch {
+      decodedSearch = search
+    }
     for (const pattern of SUSPICIOUS_QUERY_PATTERNS) {
-      if (pattern.test(decodeURIComponent(search))) {
+      if (pattern.test(decodedSearch)) {
         return {
           blocked: true,
           status: 400,

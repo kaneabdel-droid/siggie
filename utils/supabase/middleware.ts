@@ -11,6 +11,22 @@ import {
 import { firstAllowedPath, hasPermission, moduleForPath, type PermissionMap } from '@/lib/permissions'
 
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms)
+      }),
+    ])
+  } catch {
+    return fallback
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 function createAdminIdentityMiddlewareClient(
   request: NextRequest,
   response: NextResponse
@@ -62,9 +78,15 @@ export async function updateSession(request: NextRequest) {
     request,
   })
 
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return supabaseResponse
+  }
+
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnonKey,
     {
       cookies: {
         getAll() {
@@ -125,9 +147,12 @@ export async function updateSession(request: NextRequest) {
 
     let adminUser = null
     try {
-      adminUser = await createAdminIdentityMiddlewareClient(request, supabaseResponse)
-        .auth.getUser()
-        .then(({ data }: any) => data.user)
+      const adminRes: any = await withTimeout(
+        createAdminIdentityMiddlewareClient(request, supabaseResponse).auth.getUser(),
+        4000,
+        { data: { user: null } }
+      )
+      adminUser = adminRes?.data?.user ?? null
     } catch {
       adminUser = null
     }
@@ -162,28 +187,38 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const isPublicRoute =
+    pathname === '/' ||
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/signup') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/update-password') ||
+    pathname.startsWith('/auth') ||
+    pathname.startsWith('/decouvrir-siggie') ||
+    pathname.startsWith('/guide') ||
+    pathname.startsWith('/tarifs') ||
+    pathname.startsWith('/recherche-medicament') ||
+    pathname.startsWith('/api/super-admin') ||
+    pathname.startsWith('/api/local-bridge') ||
+    pathname === '/checkout'
 
-  if (
-    !user &&
-    pathname !== '/' &&
-    !pathname.startsWith('/login') &&
-    !pathname.startsWith('/signup') &&
-    !pathname.startsWith('/forgot-password') &&
-    !pathname.startsWith('/update-password') &&
-    !pathname.startsWith('/auth') &&
-    !pathname.startsWith('/decouvrir-siggie') &&
-    !pathname.startsWith('/guide') &&
-    !pathname.startsWith('/tarifs') &&
-    !pathname.startsWith('/recherche-medicament') &&
-    !pathname.startsWith('/api/super-admin') &&
-    !pathname.startsWith('/api/local-bridge') &&
-    // Page de paiement d'un forfait : ouverte au visiteur depuis les tarifs ; son bouton
-    // l'envoie créer son compte, puis l'y ramène (paramètre `next`) pour payer.
-    pathname !== '/checkout'
-  ) {
+  const hasSupabaseCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith('sb-'))
+
+  // Aucun appel réseau Supabase sur les routes publiques sans session
+  if (isPublicRoute && !hasSupabaseCookie) {
+    return supabaseResponse
+  }
+
+  const authRes = await withTimeout(
+    supabase.auth.getUser(),
+    4500,
+    { data: { user: null }, error: null } as any
+  )
+  const user = authRes?.data?.user ?? null
+
+  if (!user && !isPublicRoute) {
     // no user, potentially respond by redirecting the user to the login page,
     // en gardant la page demandée pour y revenir après connexion.
     const url = request.nextUrl.clone()
@@ -207,11 +242,18 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/auth')
 
   if (user && !exemptFromTrialLock) {
-    const { data: userData } = await supabase
-      .from('utilisateurs')
-      .select('role, permissions, gies(essai_expire_le, compte_verrouille)')
-      .eq('id', user.id)
-      .single()
+    const userRes: any = await withTimeout(
+      Promise.resolve(
+        supabase
+          .from('utilisateurs')
+          .select('role, permissions, gies(essai_expire_le, compte_verrouille)')
+          .eq('id', user.id)
+          .single()
+      ),
+      3500,
+      { data: null } as any
+    )
+    const userData = userRes?.data
 
     const gie = Array.isArray(userData?.gies) ? userData.gies[0] : userData?.gies
     const essaiExpireLe = gie?.essai_expire_le as string | null | undefined
