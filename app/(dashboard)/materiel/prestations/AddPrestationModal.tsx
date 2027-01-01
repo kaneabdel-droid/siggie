@@ -22,17 +22,22 @@ export default function AddPrestationModal({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const t = dict.materiel_pages.prestations.form
-  const fermer = useCallback(() => setIsOpen(false), [])
+  const fermer = useCallback(() => {
+    setErrorMsg(null)
+    setIsOpen(false)
+  }, [])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    setErrorMsg(null)
     setLoading(true)
     const res = await addPrestation(new FormData(e.currentTarget))
 
     setLoading(false)
     if (res?.error) {
-      alert(res.error)
+      setErrorMsg(res.error)
     } else {
       setIsOpen(false)
     }
@@ -73,6 +78,11 @@ export default function AddPrestationModal({
           }
         >
           <form id={"add-prestation-form"} onSubmit={handleSubmit}>
+            {errorMsg && (
+              <div className="mb-4 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+                {errorMsg}
+              </div>
+            )}
             <PrestationFields materiels={materiels} produits={produits} varietes={varietes} budget={budget} dict={dict} />
           </form>
         </Modal>

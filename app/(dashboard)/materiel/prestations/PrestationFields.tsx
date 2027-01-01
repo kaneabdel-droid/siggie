@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import { CampagneBudgetSelect, TypesBudgetDatalist, type ContexteBudgetMateriel } from '../BudgetCampagneChamps'
 
@@ -78,27 +78,81 @@ export default function PrestationFields({
   const [latitude, setLatitude] = useState<string>(p.latitude != null ? String(p.latitude) : '')
   const [longitude, setLongitude] = useState<string>(p.longitude != null ? String(p.longitude) : '')
   const [geoLoading, setGeoLoading] = useState(false)
+  const [geoAccuracy, setGeoAccuracy] = useState<number | null>(null)
   const [geoError, setGeoError] = useState<string | null>(null)
+  const watchIdRef = useRef<number | null>(null)
+  const geoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const bestAccuracyRef = useRef<number>(Infinity)
+
+  function arreterAcquisitionGps() {
+    if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current)
+      watchIdRef.current = null
+    }
+    if (geoTimerRef.current !== null) {
+      clearTimeout(geoTimerRef.current)
+      geoTimerRef.current = null
+    }
+    setGeoLoading(false)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current)
+      }
+      if (geoTimerRef.current !== null) {
+        clearTimeout(geoTimerRef.current)
+      }
+    }
+  }, [])
 
   function capturerPosition() {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGeoError('La géolocalisation n’est pas prise en charge par ce navigateur.')
       return
     }
+    arreterAcquisitionGps()
     setGeoLoading(true)
     setGeoError(null)
-    navigator.geolocation.getCurrentPosition(
+    setGeoAccuracy(null)
+    bestAccuracyRef.current = Infinity
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(6))
-        setLongitude(pos.coords.longitude.toFixed(6))
-        setGeoLoading(false)
+        const acc = Math.round(pos.coords.accuracy)
+        if (acc <= bestAccuracyRef.current) {
+          bestAccuracyRef.current = acc
+          setLatitude(pos.coords.latitude.toFixed(7))
+          setLongitude(pos.coords.longitude.toFixed(7))
+          setGeoAccuracy(acc)
+        }
+        // Verrouillage haute précision atteint (<= 10 m)
+        if (acc <= 10) {
+          arreterAcquisitionGps()
+        }
       },
       (err) => {
-        setGeoError(err.message || 'Impossible de récupérer la position GPS.')
-        setGeoLoading(false)
+        if (bestAccuracyRef.current === Infinity) {
+          if (err.code === 1) {
+            setGeoError('Permission GPS refusée. Autorisez la localisation dans votre navigateur.')
+          } else if (err.code === 2) {
+            setGeoError('Signal GPS indisponible. Vérifiez que la localisation de l’appareil est activée.')
+          } else if (err.code === 3) {
+            setGeoError('Délai dépassé lors de la recherche GPS. Réessayez en extérieur.')
+          } else {
+            setGeoError(err.message || 'Impossible de récupérer la position GPS.')
+          }
+        }
+        arreterAcquisitionGps()
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     )
+
+    // Affinage sur 10 secondes max puis conservation de la meilleure mesure
+    geoTimerRef.current = setTimeout(() => {
+      arreterAcquisitionGps()
+    }, 10000)
   }
 
   const produit = produits.find((x) => x.id === produitId)
@@ -247,7 +301,7 @@ export default function PrestationFields({
                     const c = clients.find((x) => x.id === val)
                     if (c) {
                       setClientNom(c.nom)
-                      if (c.telephone) setClientTel(c.telephone)
+                      setClientTel(c.telephone ?? '')
                     }
                   } else if (val === '__new__') {
                     setClientNom('')
@@ -286,7 +340,6 @@ export default function PrestationFields({
                 required
                 inputMode="tel"
                 autoComplete="off"
-                pattern="[0-9+ ().\-]{7,}"
                 placeholder={t.phone_placeholder}
                 value={clientTel}
                 onChange={(e) => setClientTel(e.target.value)}
@@ -505,12 +558,12 @@ export default function PrestationFields({
             name="montant_facture"
             id="montant_facture"
             min="0"
+            step="any"
             required
             inputMode="decimal"
             value={montant}
             onChange={(e) => setMontant(e.target.value)}
-            className={`${champ} ${mode === 'especes' ? 'opacity-75' : ''}`}
-            readOnly={mode === 'especes'}
+            className={champ}
           />
           <p className="mt-1 text-xs text-foreground-muted">{t.amount_auto_hint}</p>
         </div>
@@ -519,15 +572,30 @@ export default function PrestationFields({
       <fieldset className={section}>
         <legend className={titreSection}>Géolocalisation de la parcelle / prestation (GPS)</legend>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={capturerPosition}
-            disabled={geoLoading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
-          >
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            {geoLoading ? 'Localisation en cours...' : 'Capturer ma position GPS'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={capturerPosition}
+              disabled={geoLoading}
+              className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              {geoLoading
+                ? geoAccuracy !== null
+                  ? `Affinage GPS (±${geoAccuracy} m)...`
+                  : 'Acquisition GPS haute précision...'
+                : 'Capturer ma position GPS'}
+            </button>
+            {geoLoading && geoAccuracy !== null && (
+              <button
+                type="button"
+                onClick={arreterAcquisitionGps}
+                className="rounded-md border border-surface-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-background"
+              >
+                Valider (±{geoAccuracy} m)
+              </button>
+            )}
+          </div>
           {latitude && longitude && !Number.isNaN(Number(latitude)) && !Number.isNaN(Number(longitude)) && (
             <a
               href={`https://www.google.com/maps?q=${encodeURIComponent(latitude)},${encodeURIComponent(longitude)}`}
@@ -540,6 +608,11 @@ export default function PrestationFields({
             </a>
           )}
         </div>
+        {geoAccuracy !== null && !geoLoading && (
+          <p className={`text-xs font-medium ${geoAccuracy <= 20 ? 'text-green-600' : geoAccuracy <= 80 ? 'text-amber-600' : 'text-red-600'}`}>
+            Précision GPS mesurée : ±{geoAccuracy} m ({geoAccuracy <= 20 ? 'Excellente' : geoAccuracy <= 80 ? 'Bonne' : 'Approximative — réessayez en extérieur'})
+          </p>
+        )}
         {geoError && <p className="text-xs text-danger">{geoError}</p>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>

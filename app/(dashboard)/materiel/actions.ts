@@ -322,11 +322,6 @@ async function lirePointage(fd: FormData, supabase: Awaited<ReturnType<typeof cr
   const latitude = rawLat !== null && !Number.isNaN(rawLat) && rawLat >= -90 && rawLat <= 90 ? rawLat : null
   const longitude = rawLon !== null && !Number.isNaN(rawLon) && rawLon >= -180 && rawLon <= 180 ? rawLon : null
 
-  const part_quantite =
-    mode_paiement === 'part_recolte' && quantite_obtenue !== null && taux_part !== null
-      ? Math.round(quantite_obtenue * taux_part) / 100
-      : null
-
   return {
     valeurs: {
       materiel_id,
@@ -348,7 +343,6 @@ async function lirePointage(fd: FormData, supabase: Awaited<ReturnType<typeof cr
       unite_obtenue: quantite_obtenue !== null ? texte(fd, 'unite_obtenue') ?? 'sac' : null,
       mode_paiement,
       taux_part,
-      part_quantite,
       prix_unitaire_part,
       montant_facture,
     },
@@ -393,14 +387,24 @@ export async function addPrestation(fd: FormData) {
       pointe_par: user.id,
     })
 
-  // Fallback si la migration 56 ou 69 n'est pas encore appliquée sur la base distante ou part_quantite générée
-  if (error && /tiers_type|membre_id|client_id|part_quantite|latitude|longitude|generated|column/i.test(error.message)) {
-    const { part_quantite: _pq, ...valeursSansPart } = pointage.valeurs as any
+  // Fallback si la migration 69 (latitude/longitude) ou 56 (tiers_type/membre_id/client_id) manque sur la base distante
+  if (error && /latitude|longitude/i.test(error.message)) {
     const retry = await supabase
       .from('materiel_prestations')
       .insert({
         gie_id: userData.gie_id,
-        ...valeursSansPart,
+        ...pointage.valeurs,
+        ...pointage.tiersExtras,
+        pointe_par: user.id,
+      })
+    error = retry.error
+  }
+  if (error && /tiers_type|membre_id|client_id/i.test(error.message)) {
+    const retry = await supabase
+      .from('materiel_prestations')
+      .insert({
+        gie_id: userData.gie_id,
+        ...pointage.valeurs,
         pointe_par: user.id,
       })
     error = retry.error
@@ -748,18 +752,24 @@ export async function updatePrestation(id: string, fd: FormData) {
     .update({ ...pointage.valeurs, ...pointage.tiersExtras, ...pointage.geoExtras })
     .eq('id', id)
 
-  if (error && /tiers_type|membre_id|client_id|part_quantite|latitude|longitude|generated|column/i.test(error.message)) {
-    const { part_quantite: _pq, ...valeursSansPart } = pointage.valeurs as any
+  if (error && /latitude|longitude/i.test(error.message)) {
     const retry = await supabase
       .from('materiel_prestations')
-      .update(valeursSansPart)
+      .update({ ...pointage.valeurs, ...pointage.tiersExtras })
+      .eq('id', id)
+    error = retry.error
+  }
+  if (error && /tiers_type|membre_id|client_id/i.test(error.message)) {
+    const retry = await supabase
+      .from('materiel_prestations')
+      .update(pointage.valeurs)
       .eq('id', id)
     error = retry.error
   }
 
   if (error) {
     console.error(error)
-    return { error: 'Erreur lors de la modification de la prestation' }
+    return { error: error.message || 'Erreur lors de la modification de la prestation' }
   }
 
   // Nettoyer les éventuels anciens paiements en nature [ORIGINE:materiel] qui feraient doublon avec la prestation modifiée
