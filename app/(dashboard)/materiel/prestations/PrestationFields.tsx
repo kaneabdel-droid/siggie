@@ -45,15 +45,15 @@ export default function PrestationFields({
     p.membre_id
       ? membres.find((m) => m.id === p.membre_id)
       : p.client_nom
-      ? membres.find((m) => `${m.prenom} ${m.nom}`.trim().toLowerCase() === String(p.client_nom).trim().toLowerCase())
-      : undefined
+        ? membres.find((m) => `${m.prenom} ${m.nom}`.trim().toLowerCase() === String(p.client_nom).trim().toLowerCase())
+        : undefined
 
   const initialMatchedClient =
     !initialMatchedMembre && p.client_id
       ? clients.find((c) => c.id === p.client_id)
       : !initialMatchedMembre && p.client_nom
-      ? clients.find((c) => c.nom.trim().toLowerCase() === String(p.client_nom).trim().toLowerCase())
-      : undefined
+        ? clients.find((c) => c.nom.trim().toLowerCase() === String(p.client_nom).trim().toLowerCase())
+        : undefined
 
   const [tiersType, setTiersType] = useState<'membre' | 'client'>(
     p.tiers_type === 'membre' || initialMatchedMembre ? 'membre' : 'client'
@@ -80,7 +80,26 @@ export default function PrestationFields({
   const [geoLoading, setGeoLoading] = useState(false)
   const [geoAccuracy, setGeoAccuracy] = useState<number | null>(null)
   const [geoError, setGeoError] = useState<string | null>(null)
+  const [mapsInput, setMapsInput] = useState<string>('')
   const watchIdRef = useRef<number | null>(null)
+
+  function appliquerLienOuCoordonnees(val: string) {
+    setMapsInput(val)
+    const m =
+      val.match(/[?&](?:q|ll|query|center)=([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)/i) ||
+      val.match(/@([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)/) ||
+      val.match(/([+-]?\d{1,2}\.\d+)\s*[,;\s]\s*([+-]?\d{1,3}\.\d+)/)
+    if (m) {
+      const lat = Number(m[1])
+      const lon = Number(m[2])
+      if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        setLatitude(lat.toFixed(7))
+        setLongitude(lon.toFixed(7))
+        setGeoAccuracy(null)
+        setGeoError(null)
+      }
+    }
+  }
   const geoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const bestAccuracyRef = useRef<number>(Infinity)
 
@@ -610,10 +629,31 @@ export default function PrestationFields({
         </div>
         {geoAccuracy !== null && !geoLoading && (
           <p className={`text-xs font-medium ${geoAccuracy <= 20 ? 'text-green-600' : geoAccuracy <= 80 ? 'text-amber-600' : 'text-red-600'}`}>
-            Précision GPS mesurée : ±{geoAccuracy} m ({geoAccuracy <= 20 ? 'Excellente' : geoAccuracy <= 80 ? 'Bonne' : 'Approximative — réessayez en extérieur'})
+            Précision GPS mesurée : ±{geoAccuracy >= 1000 ? `${(geoAccuracy / 1000).toFixed(1)} km` : `${geoAccuracy} m`} (
+            {geoAccuracy <= 20
+              ? 'Excellente'
+              : geoAccuracy <= 80
+                ? 'Bonne'
+                : geoAccuracy > 500
+                  ? 'Localisation IP/réseau détectée (pas de GPS sur cet appareil) — utilisez un téléphone sur place ou collez un lien Google Maps ci-dessous'
+                  : 'Approximative — réessayez en extérieur'}
+            )
           </p>
         )}
         {geoError && <p className="text-xs text-danger">{geoError}</p>}
+        <div>
+          <label htmlFor="geo_maps_link" className={etiquette}>
+            Coller un lien Google Maps / WhatsApp ou coordonnées (optionnel)
+          </label>
+          <input
+            type="text"
+            id="geo_maps_link"
+            value={mapsInput}
+            onChange={(e) => appliquerLienOuCoordonnees(e.target.value)}
+            placeholder="Ex. https://maps.google.com/?q=16.2548,-16.1289 ou 16.2548, -16.1289"
+            className={champ}
+          />
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="latitude" className={etiquette}>Latitude</label>
