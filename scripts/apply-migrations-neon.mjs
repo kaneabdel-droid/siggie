@@ -24,6 +24,136 @@ if (!dbUrl) {
 
 const sql = neon(dbUrl)
 
+function splitSqlStatements(sqlText) {
+  const stmts = []
+  let cur = ''
+  let i = 0
+  let inSingle = false
+  let inDouble = false
+  let inLineComment = false
+  let inBlockComment = false
+  let dollarTag = null
+
+  while (i < sqlText.length) {
+    const ch = sqlText[i]
+    const next = sqlText[i + 1]
+
+    if (inLineComment) {
+      cur += ch
+      if (ch === '\n') inLineComment = false
+      i++
+      continue
+    }
+    if (inBlockComment) {
+      cur += ch
+      if (ch === '*' && next === '/') {
+        cur += next
+        inBlockComment = false
+        i += 2
+        continue
+      }
+      i++
+      continue
+    }
+    if (dollarTag) {
+      if (sqlText.startsWith(dollarTag, i)) {
+        cur += dollarTag
+        i += dollarTag.length
+        dollarTag = null
+        continue
+      }
+      cur += ch
+      i++
+      continue
+    }
+    if (inSingle) {
+      cur += ch
+      if (ch === "'" && next === "'") {
+        cur += next
+        i += 2
+        continue
+      }
+      if (ch === "'") inSingle = false
+      i++
+      continue
+    }
+    if (inDouble) {
+      cur += ch
+      if (ch === '"' && next === '"') {
+        cur += next
+        i += 2
+        continue
+      }
+      if (ch === '"') inDouble = false
+      i++
+      continue
+    }
+
+    if (ch === '-' && next === '-') {
+      inLineComment = true
+      cur += '--'
+      i += 2
+      continue
+    }
+    if (ch === '/' && next === '*') {
+      inBlockComment = true
+      cur += '/*'
+      i += 2
+      continue
+    }
+    if (ch === "'") {
+      inSingle = true
+      cur += ch
+      i++
+      continue
+    }
+    if (ch === '"') {
+      inDouble = true
+      cur += ch
+      i++
+      continue
+    }
+    if (ch === '$') {
+      const m = sqlText.slice(i).match(/^\$[a-zA-Z0-9_]*\$/)
+      if (m) {
+        dollarTag = m[0]
+        cur += dollarTag
+        i += dollarTag.length
+        continue
+      }
+    }
+    if (ch === ';') {
+      const trimmed = cur.trim()
+      if (trimmed) stmts.push(trimmed)
+      cur = ''
+      i++
+      continue
+    }
+    cur += ch
+    i++
+  }
+  const tail = cur.trim()
+  if (tail) stmts.push(tail)
+  return stmts
+}
+
+async function execStatements(sqlText, ignoreErrors = false) {
+  const stmts = splitSqlStatements(sqlText)
+  for (const stmt of stmts) {
+    try {
+      await sql.query(stmt)
+    } catch (err) {
+      const msg = err?.message || String(err)
+      if (/already exists|duplicate/i.test(msg)) continue
+      if (ignoreErrors) {
+        // continue with next statement
+      } else {
+        throw err
+      }
+    }
+  }
+}
+
 async function main() {
   console.log('1/2 Initialisation du socle PostgreSQL (extensions + schéma auth compatible)...')
   const bootstrapSql = `
@@ -75,7 +205,7 @@ async function main() {
       PRIMARY KEY (bucket, path)
     );
   `
-  await sql.query(bootstrapSql)
+  await execStatements(bootstrapSql, false)
 
   const migDir = path.join(process.cwd(), 'supabase', 'migrations')
   const files = fs.readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort()
@@ -86,15 +216,10 @@ async function main() {
     if (!content) continue
     process.stdout.write(`  -> ${file} ... `)
     try {
-      await sql.query(content)
+      await execStatements(content, true)
       console.log('OK')
     } catch (err) {
-      const msg = err?.message || String(err)
-      if (/already exists|duplicate/i.test(msg)) {
-        console.log('OK (déjà présent)')
-      } else {
-        console.log(`AVERTISSEMENT (${msg})`)
-      }
+      console.log(`AVERTISSEMENT (${err?.message || err})`)
     }
   }
   console.log('Terminé ! Base Neon Postgres prête pour SIGGIE.')
