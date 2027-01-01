@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import { neon } from '@neondatabase/serverless'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isAdminEmail } from '@/lib/admin/auth'
 import {
@@ -9,6 +10,12 @@ import {
   verifyAdminSessionToken,
 } from '@/lib/admin/session'
 import { firstAllowedPath, hasPermission, moduleForPath, type PermissionMap } from '@/lib/permissions'
+import {
+  NEON_SESSION_COOKIE,
+  getNeonDatabaseUrl,
+  isNeonMode,
+  verifyNeonSession,
+} from '@/lib/neon-engine/session'
 
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -78,6 +85,118 @@ export async function updateSession(request: NextRequest) {
     request,
   })
 
+  const { pathname } = request.nextUrl
+  const host = request.headers.get('host') || ''
+
+  // Mode Neon Postgres (sans Supabase Cloud)
+  if (isNeonMode()) {
+    if (
+      pathname.startsWith('/api/webhooks') ||
+      pathname.startsWith('/api/cron') ||
+      pathname.startsWith('/api/admin') ||
+      pathname.startsWith('/api/checkout/local') ||
+      pathname.startsWith('/api/pg-db') ||
+      pathname.startsWith('/api/pg-files') ||
+      pathname.startsWith('/downloads') ||
+      pathname.startsWith('/local-app') ||
+      pathname === '/sw.js' ||
+      pathname === '/manifest.json' ||
+      pathname === '/admin/login' ||
+      pathname === '/admin/logout'
+    ) {
+      return supabaseResponse
+    }
+
+    if (pathname.startsWith('/admin')) {
+      const signedToken = request.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value
+      const verifiedSession = await verifyAdminSessionToken(signedToken)
+      if (verifiedSession && isAdminEmail(verifiedSession.email)) {
+        return supabaseResponse
+      }
+      const url = request.nextUrl.clone()
+      url.pathname = '/admin/login'
+      url.search = pathname === '/admin' ? '' : `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
+      return NextResponse.redirect(url)
+    }
+
+    if (pathname === '/' && (host.startsWith('siggie.') || host === 'siggie.dembasolution.com')) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/decouvrir-siggie'
+      return NextResponse.redirect(url)
+    }
+
+    const isPublicNeon =
+      pathname === '/' ||
+      pathname.startsWith('/login') ||
+      pathname.startsWith('/signup') ||
+      pathname.startsWith('/forgot-password') ||
+      pathname.startsWith('/update-password') ||
+      pathname.startsWith('/auth') ||
+      pathname.startsWith('/decouvrir-siggie') ||
+      pathname.startsWith('/guide') ||
+      pathname.startsWith('/tarifs') ||
+      pathname.startsWith('/recherche-medicament') ||
+      pathname.startsWith('/api/super-admin') ||
+      pathname.startsWith('/api/local-bridge') ||
+      pathname === '/checkout'
+
+    const neonToken = request.cookies.get(NEON_SESSION_COOKIE)?.value
+    const neonSession = await verifyNeonSession(neonToken)
+
+    if (!neonSession && !isPublicNeon) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      url.search = ''
+      url.searchParams.set('next', pathname + request.nextUrl.search)
+      return NextResponse.redirect(url)
+    }
+
+    const exemptNeon =
+      pathname.startsWith('/abonnement') ||
+      pathname.startsWith('/checkout') ||
+      pathname.startsWith('/logout') ||
+      pathname.startsWith('/update-password') ||
+      pathname.startsWith('/auth')
+
+    if (neonSession && !exemptNeon) {
+      const sql = neon(getNeonDatabaseUrl())
+      const rows = (await withTimeout(
+        sql.query(
+          `SELECT u.role, u.permissions, g.essai_expire_le, g.compte_verrouille
+           FROM public.utilisateurs u
+           LEFT JOIN public.gies g ON g.id = u.gie_id
+           WHERE u.id = $1 LIMIT 1`,
+          [neonSession.sub]
+        ),
+        3500,
+        [] as any[]
+      )) as any[]
+      const u = rows[0]
+      if (u) {
+        const essaiExpire = u.essai_expire_le ? new Date(u.essai_expire_le) < new Date() : false
+        if (u.compte_verrouille || essaiExpire) {
+          const url = request.nextUrl.clone()
+          url.pathname = '/abonnement'
+          url.searchParams.set('essai_expire', '1')
+          return NextResponse.redirect(url)
+        }
+        const moduleKey = moduleForPath(pathname)
+        if (moduleKey) {
+          const role = u.role as string | undefined
+          const permissions = (u.permissions as PermissionMap | null) ?? null
+          if (!hasPermission(role, permissions, moduleKey, 'read')) {
+            const url = request.nextUrl.clone()
+            url.pathname = firstAllowedPath(role, permissions)
+            url.search = ''
+            if (url.pathname !== pathname) return NextResponse.redirect(url)
+          }
+        }
+      }
+    }
+
+    return supabaseResponse
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!supabaseUrl || !supabaseAnonKey) {
@@ -108,8 +227,6 @@ export async function updateSession(request: NextRequest) {
   // IMPORTANT: Avoid writing any logic between createServerClient and
   // supabase.auth.getUser(). A simple mistake could make it very hard to debug
   // issues with users being randomly logged out.
-
-  const { pathname } = request.nextUrl
 
   // Les webhooks des prestataires de paiement (Bictorys, Moneroo, Chariow) et le cron
   // de réconciliation appellent ces routes serveur-à-serveur sans session utilisateur :
@@ -180,7 +297,6 @@ export async function updateSession(request: NextRequest) {
 
   // Redirection dédiée pour le sous-domaine siggie.dembasolution.com :
   // Accéder à la racine mène directement sur la page d'accueil de SIGGIE (/decouvrir-siggie)
-  const host = request.headers.get('host') || ''
   if (pathname === '/' && (host.startsWith('siggie.') || host === 'siggie.dembasolution.com')) {
     const url = request.nextUrl.clone()
     url.pathname = '/decouvrir-siggie'

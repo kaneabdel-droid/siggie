@@ -1,5 +1,7 @@
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createLocalSupabaseServerClient } from '@/lib/local-engine/query-engine'
+import { createNeonClient } from '@/lib/neon-engine/pg-client'
+import { isNeonMode } from '@/lib/neon-engine/session'
 
 // Client "service role" utilisé uniquement par les routes serveur-à-serveur
 // (webhooks des prestataires de paiement) qui n'ont pas de session utilisateur
@@ -8,6 +10,9 @@ import { createLocalSupabaseServerClient } from '@/lib/local-engine/query-engine
 export function createAdminClient(): SupabaseClient<any, 'public', any> {
   if (process.env.DEMBA_LOCAL_MODE === '1') {
     return createLocalSupabaseServerClient() as unknown as SupabaseClient<any, 'public', any>
+  }
+  if (isNeonMode()) {
+    return createNeonClient({ isAdmin: true }) as unknown as SupabaseClient<any, 'public', any>
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
